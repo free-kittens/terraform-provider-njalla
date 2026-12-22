@@ -47,7 +47,7 @@ func newTestEnv(t *testing.T) *testEnv {
 }
 
 // run runs the test case: always against the fake, only with TF_ACC against
-// the real API.
+// the real API. It checks afterwards that every record was deleted.
 func (e *testEnv) run(t *testing.T, tc resource.TestCase) {
 	t.Helper()
 	tc.ProtoV6ProviderFactories = protoV6ProviderFactories

@@ -86,6 +86,10 @@ If several records share a type and name, add the content:
 `example.com/TXT/@/v=spf1 include:spf.migadu.com -all`. The record id works too:
 `example.com/12345`.
 
+To adopt many records at once, the
+[`njalla_records` data source](docs/data-sources/records.md#adopting-existing-records)
+lists them with ready-made import ids.
+
 Records stored in the Njalla panel with a trailing dot (`mail.example.com.`) or
 with quotes around a TXT value (`"v=spf1 -all"`) give an empty plan when your
 code leaves them out. Values that mean the same to DNS are treated as equal.

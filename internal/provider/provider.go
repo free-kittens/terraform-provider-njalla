@@ -101,5 +101,5 @@ func (p *njallaProvider) Resources(context.Context) []func() resource.Resource {
 }
 
 func (p *njallaProvider) DataSources(context.Context) []func() datasource.DataSource {
-	return nil
+	return []func() datasource.DataSource{NewRecordsDataSource}
 }
