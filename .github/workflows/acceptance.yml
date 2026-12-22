@@ -55,3 +55,6 @@ jobs:
             export TF_ACC_TERRAFORM_PATH="$(command -v terraform)"
           fi
           go test ./internal/provider/ -count=1 -v -timeout 30m
+      - name: Remove leftover test records
+        if: always()
+        run: go test ./internal/provider/ -v -sweep=all -count=1
