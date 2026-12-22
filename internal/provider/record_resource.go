@@ -24,13 +24,14 @@ import (
 )
 
 // supportedTypes are the record types the API documents for add-record.
-// "Dynamic" is left out for now: it has no content and needs its own design.
-var supportedTypes = []string{"A", "AAAA", "ANAME", "CAA", "CNAME", "DS", "HTTPS", "MX", "NAPTR", "NS", "PTR", "SRV", "SSHFP", "SVCB", "TLSA", "TXT"}
+var supportedTypes = []string{"A", "AAAA", "ANAME", "CAA", "CNAME", "DS", "Dynamic", "HTTPS", "MX", "NAPTR", "NS", "PTR", "SRV", "SSHFP", "SVCB", "TLSA", "TXT"}
 
-// Which fields each record type uses, from the API documentation.
+// Which fields each record type uses, from the API documentation and from
+// trying them: a Dynamic record takes a name and a TTL, and Njalla makes
+// its update key itself.
 var (
 	contentTypes = setOf("A", "AAAA", "ANAME", "CAA", "CNAME", "DS", "MX", "NAPTR", "NS", "PTR", "SRV", "SSHFP", "TLSA", "TXT")
-	ttlTypes     = contentTypes
+	ttlTypes     = setOf("A", "AAAA", "ANAME", "CAA", "CNAME", "DS", "Dynamic", "MX", "NAPTR", "NS", "PTR", "SRV", "SSHFP", "TLSA", "TXT")
 	prioTypes    = setOf("HTTPS", "MX", "SRV", "SVCB")
 	srvTypes     = setOf("SRV")
 	targetTypes  = setOf("HTTPS", "SVCB")
@@ -71,6 +72,8 @@ type recordModel struct {
 	Target       types.String `tfsdk:"target"`
 	SSHAlgorithm types.Int64  `tfsdk:"ssh_algorithm"`
 	SSHType      types.Int64  `tfsdk:"ssh_type"`
+	UpdateKey    types.String `tfsdk:"update_key"`
+	UpdateURL    types.String `tfsdk:"update_url"`
 }
 
 func (r *recordResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -93,11 +96,21 @@ func (r *recordResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			},
 			"type": schema.StringAttribute{
 				Description: "Record type: " + strings.Join(supportedTypes, ", ") + ". " +
-					"Changing it edits the record in place, so the name is never without a record.",
+					"Changing it edits the record in place, so the name is never without a record. " +
+					"The exception is changing a record into `Dynamic`, which Njalla only allows for new records: " +
+					"that replaces it.",
 				Required: true,
 				// Njalla's edit-record can change the type and keeps the id, so
-				// a CNAME can become an A record in one call.
+				// a CNAME can become an A record in one call. It refuses to turn
+				// an existing record into a Dynamic one.
 				Validators: []validator.String{stringvalidator.OneOf(supportedTypes...)},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIf(
+					func(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+						resp.RequiresReplace = req.PlanValue.ValueString() == "Dynamic" && req.StateValue.ValueString() != "Dynamic"
+					},
+					"Changing a record into Dynamic replaces it.",
+					"Changing a record into `Dynamic` replaces it.",
+				)},
 			},
 			"name": schema.StringAttribute{
 				Description: "Name relative to the domain. Use `@` for the domain itself.",
@@ -106,13 +119,13 @@ func (r *recordResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"content": schema.StringAttribute{
-				Description: "The record's value. Required for every type except HTTPS and SVCB. " +
+				Description: "The record's value. Required for every type except Dynamic, HTTPS and SVCB. " +
 					"Write TXT values without surrounding quotes and host names with or without a trailing dot; " +
 					"values that mean the same to DNS are treated as equal.",
 				Optional: true,
 			},
 			"ttl": schema.Int64Attribute{
-				Description:   "Time to live in seconds. Any value is accepted. When it is not set, Njalla stores 0.",
+				Description:   "Time to live in seconds. Any value is accepted. When it is not set, Njalla uses 10800 (3 hours).",
 				Optional:      true,
 				Computed:      true,
 				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
@@ -140,6 +153,20 @@ func (r *recordResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"ssh_type": schema.Int64Attribute{
 				Description: "SSHFP fingerprint type: 1 SHA-1, 2 SHA-256. Required for SSHFP.",
 				Optional:    true,
+			},
+			"update_key": schema.StringAttribute{
+				Description: "Dynamic records only: the secret key Njalla made for updating the record. " +
+					"Anyone with it can point the name anywhere. It is stored in state.",
+				Computed:      true,
+				Sensitive:     true,
+				PlanModifiers: []planmodifier.String{dynamicValue{}},
+			},
+			"update_url": schema.StringAttribute{
+				Description: "Dynamic records only: the URL that sets the record to the caller's address. " +
+					"It contains `update_key` and the name. It is stored in state.",
+				Computed:      true,
+				Sensitive:     true,
+				PlanModifiers: []planmodifier.String{dynamicValue{changesWithName: true}},
 			},
 		},
 	}
@@ -199,7 +226,8 @@ func (r *recordResource) ValidateConfig(ctx context.Context, req resource.Valida
 	}
 }
 
-// toAPI builds the API record from planned values.
+// toAPI builds the API record from planned values. Unknown numbers, such as
+// a TTL left for Njalla to choose, are left out of the request.
 func (m recordModel) toAPI() njalla.Record {
 	return njalla.Record{
 		ID:           m.ID.ValueString(),
@@ -207,14 +235,24 @@ func (m recordModel) toAPI() njalla.Record {
 		Type:         m.Type.ValueString(),
 		Name:         m.Name.ValueString(),
 		Content:      m.Content.ValueString(),
-		TTL:          m.TTL.ValueInt64Pointer(),
-		Prio:         m.Priority.ValueInt64Pointer(),
-		Weight:       m.Weight.ValueInt64Pointer(),
-		Port:         m.Port.ValueInt64Pointer(),
+		TTL:          knownInt64(m.TTL),
+		Prio:         knownInt64(m.Priority),
+		Weight:       knownInt64(m.Weight),
+		Port:         knownInt64(m.Port),
 		Target:       m.Target.ValueString(),
-		SSHAlgorithm: m.SSHAlgorithm.ValueInt64Pointer(),
-		SSHType:      m.SSHType.ValueInt64Pointer(),
+		SSHAlgorithm: knownInt64(m.SSHAlgorithm),
+		SSHType:      knownInt64(m.SSHType),
 	}
+}
+
+// knownInt64 returns nil for a null or unknown value. ValueInt64Pointer
+// returns a pointer to 0 for an unknown one, which sent ttl 0 whenever the
+// TTL wasn't set.
+func knownInt64(v types.Int64) *int64 {
+	if v.IsUnknown() {
+		return nil
+	}
+	return v.ValueInt64Pointer()
 }
 
 func (r *recordResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -242,6 +280,7 @@ func (r *recordResource) Create(ctx context.Context, req resource.CreateRequest,
 	if plan.TTL.IsUnknown() {
 		plan.TTL = types.Int64PointerValue(created.TTL)
 	}
+	resp.Diagnostics.Append(r.setDynamic(ctx, &plan, created)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
@@ -293,7 +332,69 @@ func fromAPI(prior recordModel, rec njalla.Record) recordModel {
 	if targetTypes[t] {
 		m.Target = keepIfEqual(prior.Target, rec.Target, normalizeHostname)
 	}
+	m.UpdateKey, m.UpdateURL = dynamicValues(rec)
 	return m
+}
+
+// dynamicValues returns a Dynamic record's update key, which Njalla sends as
+// its content, and its update URL. Both are null for other types.
+func dynamicValues(rec njalla.Record) (key, url types.String) {
+	if rec.Type != "Dynamic" {
+		return types.StringNull(), types.StringNull()
+	}
+	return optString(rec.Content), optString(rec.UpdateURL)
+}
+
+// setDynamic fills in the update key and URL after a create or an edit. If
+// Njalla's answer leaves them out, the record is read back.
+func (r *recordResource) setDynamic(ctx context.Context, m *recordModel, rec njalla.Record) diag.Diagnostics {
+	var diags diag.Diagnostics
+	if rec.Type == "Dynamic" && (rec.Content == "" || rec.UpdateURL == "") {
+		got, err := r.client.GetRecord(ctx, m.Domain.ValueString(), m.ID.ValueString())
+		if err != nil || got == nil {
+			diags.AddError("Reading Njalla record failed", fmt.Sprintf("Njalla didn't return the update key and URL of record %s, and reading it back failed: %v", m.ID.ValueString(), err))
+			return diags
+		}
+		rec = *got
+	}
+	m.UpdateKey, m.UpdateURL = dynamicValues(rec)
+	return diags
+}
+
+// dynamicValue plans update_key and update_url: null unless the record is
+// Dynamic, the value in state while it can't change, otherwise unknown. The
+// key never changes once Njalla has made it; the URL contains the name, so
+// it changes with a rename.
+type dynamicValue struct{ changesWithName bool }
+
+func (m dynamicValue) Description(context.Context) string {
+	return "Set by Njalla for Dynamic records."
+}
+
+func (m dynamicValue) MarkdownDescription(ctx context.Context) string { return m.Description(ctx) }
+
+func (m dynamicValue) PlanModifyString(ctx context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	var typ types.String
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("type"), &typ)...)
+	if resp.Diagnostics.HasError() || typ.IsUnknown() {
+		return
+	}
+	if typ.ValueString() != "Dynamic" {
+		resp.PlanValue = types.StringNull()
+		return
+	}
+	if req.State.Raw.IsNull() || req.StateValue.IsNull() || req.StateValue.IsUnknown() {
+		return // new record: Njalla decides
+	}
+	if m.changesWithName {
+		var planName, stateName types.String
+		resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("name"), &planName)...)
+		resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("name"), &stateName)...)
+		if resp.Diagnostics.HasError() || !planName.Equal(stateName) {
+			return
+		}
+	}
+	resp.PlanValue = req.StateValue
 }
 
 func keepIfEqual(prior types.String, remote string, norm func(string) string) types.String {
@@ -328,6 +429,7 @@ func (r *recordResource) Update(ctx context.Context, req resource.UpdateRequest,
 	if plan.TTL.IsUnknown() {
 		plan.TTL = types.Int64PointerValue(edited.TTL)
 	}
+	resp.Diagnostics.Append(r.setDynamic(ctx, &plan, edited)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
@@ -384,7 +486,7 @@ func (r *recordResource) ImportState(ctx context.Context, req resource.ImportSta
 
 func (r *recordResource) findRecord(ctx context.Context, domain string, key []string) (string, diag.Diagnostics) {
 	var diags diag.Diagnostics
-	typ := strings.ToUpper(key[0])
+	typ := njalla.CanonicalType(key[0])
 	name := normalizeName(key[1])
 	records, err := r.client.ListRecords(ctx, domain)
 	if err != nil {

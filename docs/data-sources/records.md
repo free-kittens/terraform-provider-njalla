@@ -89,3 +89,5 @@ resources and remove the data source and the import blocks.
   - `target` (String)
   - `ssh_algorithm` (Number)
   - `ssh_type` (Number)
+  - `update_key` (String, Sensitive) Dynamic records only: the secret update key. Their `content` and `raw_content` are null, so the key appears only here.
+  - `update_url` (String, Sensitive) Dynamic records only: the update URL, which contains the key.

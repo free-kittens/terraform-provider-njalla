@@ -23,6 +23,18 @@ type Record struct {
 	Target       string `json:"target,omitempty"`
 	SSHAlgorithm *int64 `json:"ssh_algorithm,omitempty"`
 	SSHType      *int64 `json:"ssh_type,omitempty"`
+	// UpdateURL is set by Njalla on Dynamic records. It contains the
+	// record's secret update key, which Njalla returns in Content.
+	UpdateURL string `json:"update_url,omitempty"`
+}
+
+// CanonicalType spells a record type the way the API documents it:
+// upper case, except "Dynamic".
+func CanonicalType(t string) string {
+	if strings.EqualFold(t, "Dynamic") {
+		return "Dynamic"
+	}
+	return strings.ToUpper(t)
 }
 
 // The API documentation says ids are strings, but JSON APIs often send
@@ -40,6 +52,7 @@ type wireRecord struct {
 	Target       string     `json:"target"`
 	SSHAlgorithm *flexInt   `json:"ssh_algorithm"`
 	SSHType      *flexInt   `json:"ssh_type"`
+	UpdateURL    string     `json:"update_url"`
 }
 
 // UnmarshalJSON accepts ids and numbers as either JSON strings or numbers.
@@ -51,7 +64,7 @@ func (r *Record) UnmarshalJSON(b []byte) error {
 	*r = Record{
 		ID:           string(w.ID),
 		Domain:       w.Domain,
-		Type:         strings.ToUpper(w.Type),
+		Type:         CanonicalType(w.Type),
 		Name:         w.Name,
 		Content:      w.Content,
 		TTL:          w.TTL.ptr(),
@@ -61,6 +74,7 @@ func (r *Record) UnmarshalJSON(b []byte) error {
 		Target:       w.Target,
 		SSHAlgorithm: w.SSHAlgorithm.ptr(),
 		SSHType:      w.SSHType.ptr(),
+		UpdateURL:    w.UpdateURL,
 	}
 	return nil
 }
