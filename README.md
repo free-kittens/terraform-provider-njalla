@@ -72,8 +72,13 @@ Contributors follow these rules too: see
 
 ## Moving existing records in
 
-Import blocks can find a record by type and name, so you don't have to look up
-Njalla's record ids first:
+Coming from [Sighery/njalla](https://github.com/Sighery/terraform-provider-njalla)?
+`moved` blocks hand its records over without touching them at Njalla: see
+[Moving from Sighery/njalla](docs/guides/moving-from-sighery.md).
+
+For records made in the Njalla panel or elsewhere, import blocks can find a
+record by type and name, so you don't have to look up Njalla's record ids
+first:
 
 ```hcl
 import {

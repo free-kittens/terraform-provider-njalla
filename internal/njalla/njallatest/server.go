@@ -40,12 +40,13 @@ type Server struct {
 	mu      sync.Mutex
 	nextID  int
 	domains map[string][]njalla.Record
+	calls   map[string]int
 }
 
 // NewServer starts a fake API that accepts token and owns the given domains.
 // It is closed when the test ends.
 func NewServer(t testing.TB, token string, domains ...string) *Server {
-	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}}
+	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, calls: map[string]int{}}
 	for _, d := range domains {
 		s.domains[d] = nil
 	}
@@ -68,6 +69,18 @@ func (s *Server) Seed(r njalla.Record) string {
 	r.ID = strconv.Itoa(s.nextID)
 	s.domains[r.Domain] = append(s.domains[r.Domain], r)
 	return r.ID
+}
+
+// Calls returns how often each API method was called, for tests that check
+// what a change sent to Njalla.
+func (s *Server) Calls() map[string]int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]int, len(s.calls))
+	for k, v := range s.calls {
+		out[k] = v
+	}
+	return out
 }
 
 // Records returns a copy of a domain's records.
@@ -108,6 +121,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.calls[req.Method]++
 
 	records, ok := s.domains[p.Domain]
 	if !ok {
