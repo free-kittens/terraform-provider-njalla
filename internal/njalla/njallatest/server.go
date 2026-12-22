@@ -4,7 +4,9 @@
 // It copies how the real API behaved when tested against it on 2026-12-22:
 // record ids are JSON strings, a record created without a TTL is stored
 // with TTL 0, an empty name is refused, a missing record is a 404 "not
-// found", and remove-record answers with the records it removed. Anything
+// found", remove-record answers with the records it removed, edit-record can
+// change a record's type and returns the id, and a CNAME can't share its name
+// with any other record. Anything
 // it gets wrong compared with the real API should be fixed here and covered
 // by a live acceptance test.
 package njallatest
@@ -123,6 +125,10 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			writeError(w, req.ID, 400, "Invalid DNS record")
 			return
 		}
+		if msg := cnameConflict(records, p); msg != "" {
+			writeError(w, req.ID, 400, msg)
+			return
+		}
 		s.nextID++
 		p.ID = strconv.Itoa(s.nextID)
 		if p.TTL == nil && p.Type != "HTTPS" && p.Type != "SVCB" && p.Type != "Dynamic" {
@@ -138,13 +144,16 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			writeError(w, req.ID, 404, "not found")
 			return
 		}
+		if msg := cnameConflict(records, p); msg != "" {
+			writeError(w, req.ID, 400, msg)
+			return
+		}
 		if p.TTL == nil {
 			p.TTL = records[i].TTL
 		}
 		records[i] = p
-		out := toWire(p)
-		delete(out, "id") // the documentation says edit-record returns no id
-		writeResult(w, req.ID, out)
+		// The documentation says edit-record returns no id; it does.
+		writeResult(w, req.ID, toWire(p))
 
 	case "remove-record":
 		i := indexOf(records, p.ID)
@@ -159,6 +168,24 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeError(w, req.ID, 404, "Method not found")
 	}
+}
+
+// cnameConflict returns Njalla's error message when r would share its name
+// with a CNAME, or be a CNAME sharing its name with another record. A record
+// being edited doesn't conflict with itself.
+func cnameConflict(records []njalla.Record, r njalla.Record) string {
+	for _, o := range records {
+		if o.ID == r.ID || o.Name != r.Name {
+			continue
+		}
+		switch {
+		case o.Type == "CNAME" && r.Type != "CNAME":
+			return "You can not have both CNAME and " + r.Type + " records."
+		case o.Type == "CNAME" || r.Type == "CNAME":
+			return "You can not mix CNAME with other records."
+		}
+	}
+	return ""
 }
 
 func indexOf(records []njalla.Record, id string) int {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -17,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/free-kittens/terraform-provider-njalla/internal/njalla"
 )
@@ -90,10 +92,12 @@ func (r *recordResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"type": schema.StringAttribute{
-				Description:   "Record type: " + strings.Join(supportedTypes, ", ") + ".",
-				Required:      true,
-				Validators:    []validator.String{stringvalidator.OneOf(supportedTypes...)},
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Description: "Record type: " + strings.Join(supportedTypes, ", ") + ". " +
+					"Changing it edits the record in place, so the name is never without a record.",
+				Required: true,
+				// Njalla's edit-record can change the type and keeps the id, so
+				// a CNAME can become an A record in one call.
+				Validators: []validator.String{stringvalidator.OneOf(supportedTypes...)},
 			},
 			"name": schema.StringAttribute{
 				Description: "Name relative to the domain. Use `@` for the domain itself.",
@@ -219,8 +223,16 @@ func (r *recordResource) Create(ctx context.Context, req resource.CreateRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	created, err := r.client.AddRecord(ctx, plan.toAPI())
+	created, err := r.addWaitingForCNAMEConflict(ctx, plan.toAPI())
 	if err != nil {
+		if isCNAMEConflict(err) {
+			resp.Diagnostics.AddError("Creating Njalla record failed",
+				fmt.Sprintf("%s\n\nNjalla refuses a CNAME next to any other record with the same name. "+
+					"Waited %s for another record on %q to be deleted, but it is still there. "+
+					"Remove it, or change its type in place by editing its njalla_record instead of replacing it.",
+					err, cnameConflictWait, plan.Name.ValueString()))
+			return
+		}
 		resp.Diagnostics.AddError("Creating Njalla record failed", err.Error())
 		return
 	}
@@ -407,4 +419,41 @@ func (r *recordResource) findRecord(ctx context.Context, domain string, key []st
 
 func importHelp(got string) string {
 	return fmt.Sprintf("Got %q. Use one of:\n  <domain>/<id>\n  <domain>/<type>/<name>\n  <domain>/<type>/<name>/<content>", got)
+}
+
+// cnameConflictWait is how long Create keeps trying when Njalla refuses a
+// record because a CNAME and another record would share a name. A variable
+// so tests can shorten it.
+var cnameConflictWait = 30 * time.Second
+
+// isCNAMEConflict reports whether Njalla refused a record because a CNAME
+// can't share its name with other records. The real API answers 400 with
+// "You can not have both CNAME and A records." or "You can not mix CNAME
+// with other records."
+func isCNAMEConflict(err error) bool {
+	var apiErr *njalla.Error
+	return errors.As(err, &apiErr) && apiErr.Code == 400 && strings.Contains(apiErr.Message, "CNAME")
+}
+
+// addWaitingForCNAMEConflict adds a record. When one resource replaces
+// another on the same name, for example a CNAME replaced by an A record,
+// OpenTofu and Terraform delete the old record and create the new one at the
+// same time. If the create comes first, Njalla refuses it, so keep trying
+// until the delete has happened or cnameConflictWait has passed.
+func (r *recordResource) addWaitingForCNAMEConflict(ctx context.Context, rec njalla.Record) (njalla.Record, error) {
+	deadline := time.Now().Add(cnameConflictWait)
+	wait := 500 * time.Millisecond
+	for {
+		created, err := r.client.AddRecord(ctx, rec)
+		if err == nil || !isCNAMEConflict(err) || time.Now().Add(wait).After(deadline) {
+			return created, err
+		}
+		tflog.Debug(ctx, "Njalla refused the record because of a CNAME on the same name; waiting for a delete")
+		select {
+		case <-ctx.Done():
+			return njalla.Record{}, ctx.Err()
+		case <-time.After(wait):
+		}
+		wait = min(wait*2, 4*time.Second)
+	}
 }
