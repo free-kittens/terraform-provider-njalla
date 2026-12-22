@@ -1,0 +1,35 @@
+name: Feature request
+description: Something the provider should do but doesn't.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [roadmap](https://github.com/free-kittens/terraform-provider-njalla/blob/main/ROADMAP.md) first:
+        it may be planned already, or listed as not planned with the reason.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do
+      description: The problem, not only the solution. What are you managing, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How it could look
+      description: Optional. A resource, attribute or example configuration.
+      render: hcl
+  - type: input
+    id: api
+    attributes:
+      label: Njalla API methods involved
+      description: Optional. From https://njal.la/api/, for example `add-glue`.
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to work on it?
+      options:
+        - "No"
+        - "Yes"
+        - "Yes, with some help"

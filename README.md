@@ -70,6 +70,7 @@ attributes each type takes.
   the delete first, and DNS doesn't allow a CNAME next to other records on the same name. If the
   apply fails, run it again.
 - Not yet: domain settings, DNSSEC, glue records, email forwards, servers, VPNs.
+  See the [roadmap](ROADMAP.md).
 
 ## Development
 
