@@ -145,7 +145,8 @@ Releases use [Semantic Versioning](https://semver.org) and are tagged
 `vMAJOR.MINOR.PATCH`. Until `v1.0.0`, a breaking change bumps the minor
 version (`v0.1.0` → `v0.2.0`) and is listed in the changelog. From `v1.0.0` on,
 it bumps the major version. See the [roadmap](ROADMAP.md) for what each
-release contains and how a release is made.
+release contains, and [RELEASING.md](RELEASING.md) for how a release is
+made.
 
 ## Licence
 
