@@ -16,6 +16,8 @@
 - Replacing a CNAME resource with another resource on the same name, or the
   reverse, waits up to 30 seconds for the old record to be deleted instead
   of failing.
+- `moved` blocks from Sighery/njalla's `njalla_record_<type>` resources to
+  `njalla_record`, with a guide. Records keep their ids and aren't touched.
 - `Dynamic` records, for dynamic DNS. Njalla's update key and URL are in the
   sensitive `update_key` and `update_url` attributes, never in `content`.
 - `njalla_records` data source: a domain's records, filtered by type and name,

@@ -12,11 +12,11 @@ The work for each release is tracked as a
 
 | Version | Area | Contents |
 |---|---|---|
-| **v0.1.0** | DNS records | `njalla_record` for every record type, import by name, tested against the real API, published to the OpenTofu registry |
+| **v0.1.0** | DNS records | `njalla_record` for every record type, import by name, tested against the real API, `moved` blocks and a guide for leaving Sighery/njalla, published to the OpenTofu registry |
 | **v0.2.0** | Domains | Domain settings (DNSSEC, lock, nameservers, mail forwarding), DNSSEC records, glue records, email forwards, domain data sources |
 | **v0.3.0** | Servers | `njalla_server`, server type and image data sources |
 | **v0.4.0** | VPN and API tokens | `njalla_vpn`, `njalla_api_token` (for example a token limited to ACME challenges) |
-| **v1.0.0** | Stable | Review of names and schema, full docs, guide for moving from Sighery/njalla. After this, breaking changes mean v2. |
+| **v1.0.0** | Stable | Review of names and schema, full docs. After this, breaking changes mean v2. |
 
 Before v1.0.0, a breaking change bumps the minor version and is listed in the
 [changelog](CHANGELOG.md). Pin a version (`version = "~> 0.1.0"`) until then.
