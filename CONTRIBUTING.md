@@ -101,6 +101,9 @@ that breaks one of these won't be merged:
 - **Keep the User-Agent minimal.** Name and version only.
 - **Keep proxies working.** Use the default HTTP transport, or one that still
   reads the proxy environment variables.
+- **Pin GitHub Actions to a full commit hash**, with the version as a
+  comment: `uses: actions/checkout@<40-character hash> # v7.0.1`. A moved tag
+  can't then run new code next to the test token. Dependabot proposes updates.
 - **No real data in tests, examples or issues.** Use `example.test`,
   `example.com` and the documentation address ranges (`192.0.2.0/24`,
   `2001:db8::/32`).
