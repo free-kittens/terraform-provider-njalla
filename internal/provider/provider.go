@@ -3,6 +3,7 @@ package provider
 
 import (
 	"context"
+	"net/http"
 	"os"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -51,7 +52,7 @@ func (p *njallaProvider) Schema(_ context.Context, _ provider.SchemaRequest, res
 				Sensitive:   true,
 			},
 			"endpoint": schema.StringAttribute{
-				Description: "API endpoint. Defaults to `" + njalla.DefaultEndpoint + "`. Can also be set with `" + envEndpoint + "`. Only useful for testing.",
+				Description: "API endpoint. Defaults to `" + njalla.DefaultEndpoint + "`. Set it to Njalla's onion service, `" + njalla.OnionEndpoint + "`, to use the API over Tor; `HTTPS_PROXY` must then point at Tor's SOCKS port. Can also be set with `" + envEndpoint + "`.",
 				Optional:    true,
 			},
 		},
@@ -86,6 +87,11 @@ func (p *njallaProvider) Configure(ctx context.Context, req provider.ConfigureRe
 	}
 	if !cfg.Endpoint.IsNull() {
 		endpoint = cfg.Endpoint.ValueString()
+	}
+
+	if err := njalla.CheckProxy(endpoint, http.ProxyFromEnvironment); err != nil {
+		resp.Diagnostics.AddAttributeError(path.Root("endpoint"), "Onion endpoint without a proxy", err.Error())
+		return
 	}
 
 	client := njalla.New(token,

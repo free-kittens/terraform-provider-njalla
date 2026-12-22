@@ -41,7 +41,7 @@ func sweepRecords(_ string) error {
 		return fmt.Errorf("sweeping needs %s and NJALLA_TEST_DOMAIN", envToken)
 	}
 	ctx := context.Background()
-	c := njalla.New(token)
+	c := liveClient(token)
 	records, err := c.ListRecords(ctx, domain)
 	if err != nil {
 		return err

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Njalla's API can be used over Tor: set `endpoint` to its onion service and
+  `HTTPS_PROXY` to Tor's SOCKS port. With an onion endpoint and no proxy,
+  the provider refuses to start instead of looking the name up in DNS.
 - `njalla_record` resource for A, AAAA, ANAME, CAA, CNAME, DS, HTTPS, MX,
   NAPTR, NS, PTR, SRV, SSHFP, SVCB, TLSA and TXT records.
 - Import by `<domain>/<type>/<name>`, by `<domain>/<type>/<name>/<content>`
