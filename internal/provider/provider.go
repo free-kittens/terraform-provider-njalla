@@ -46,12 +46,12 @@ func (p *njallaProvider) Schema(_ context.Context, _ provider.SchemaRequest, res
 		Description: "Manage DNS records at Njalla.",
 		Attributes: map[string]schema.Attribute{
 			"api_token": schema.StringAttribute{
-				Description: "Njalla API token. Can also be set with the " + envToken + " environment variable, which keeps it out of your code.",
+				Description: "Njalla API token. Can also be set with the `" + envToken + "` environment variable, which keeps it out of your code.",
 				Optional:    true,
 				Sensitive:   true,
 			},
 			"endpoint": schema.StringAttribute{
-				Description: "API endpoint. Defaults to " + njalla.DefaultEndpoint + ". Can also be set with " + envEndpoint + ". Only useful for testing.",
+				Description: "API endpoint. Defaults to `" + njalla.DefaultEndpoint + "`. Can also be set with `" + envEndpoint + "`. Only useful for testing.",
 				Optional:    true,
 			},
 		},

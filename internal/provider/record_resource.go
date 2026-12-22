@@ -90,7 +90,7 @@ func (r *recordResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"domain": schema.StringAttribute{
-				Description:   "The domain the record belongs to, for example `example.com`.",
+				Description:   "The domain the record belongs to, for example `example.com`. Changing it replaces the record.",
 				Required:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
@@ -113,7 +113,7 @@ func (r *recordResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				)},
 			},
 			"name": schema.StringAttribute{
-				Description: "Name relative to the domain. Use `@` for the domain itself.",
+				Description: "Name relative to the domain. Use `@` for the domain itself; an empty name is refused.",
 				Required:    true,
 				// Njalla refuses an empty name with "Invalid DNS record".
 				Validators: []validator.String{stringvalidator.LengthAtLeast(1)},

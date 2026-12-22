@@ -1,0 +1,31 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+## Example
+
+{{ tffile "examples/data-sources/njalla_records/basic.tf" }}
+
+## Adopting existing records
+
+The values come back in the same form `njalla_record` stores after an import:
+no trailing dot on host names and no quotes around TXT values. Copied into
+`njalla_record`, they import with an empty plan. This adopts every MX record
+on the domain itself at once:
+
+{{ tffile "examples/data-sources/njalla_records/data-source.tf" }}
+
+`for_each` on `import` blocks needs OpenTofu 1.7 or Terraform 1.7 or newer.
+Once the plan is empty and applied, you can write the values out as plain
+resources and remove the data source and the import blocks.
+
+Dynamic records have no `content` here: their secret key is only in the
+sensitive `update_key` and `update_url`.
+
+{{ .SchemaMarkdown | trimspace }}
