@@ -3,16 +3,19 @@
 //
 // It copies how the real API behaved when tested against it on 2026-12-22:
 // record ids are JSON strings, a record created without a TTL is stored
-// with TTL 0, an empty name is refused, a missing record is a 404 "not
+// with TTL 10800, an empty name is refused, a missing record is a 404 "not
 // found", remove-record answers with the records it removed, edit-record can
 // change a record's type and returns the id, and a CNAME can't share its name
-// with any other record. Anything
+// with any other record. Dynamic records get a key made by Njalla in content,
+// an update_url with that key and an empty current_ips; content can't be set for them, and an existing record can't
+// be turned into one. Anything
 // it gets wrong compared with the real API should be fixed here and covered
 // by a live acceptance test.
 package njallatest
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -23,9 +26,9 @@ import (
 	"github.com/free-kittens/terraform-provider-njalla/internal/njalla"
 )
 
-// DefaultTTL is the TTL a record created without one gets. The real API
-// stores 0 and accepts any value.
-const DefaultTTL = 0
+// DefaultTTL is the TTL a record created without one gets, Dynamic records
+// included. The real API accepts any value.
+const DefaultTTL = 10800
 
 var validTypes = []string{"A", "AAAA", "ANAME", "CAA", "CNAME", "DS", "Dynamic", "HTTPS", "MX", "NAPTR", "NS", "PTR", "SRV", "SSHFP", "SVCB", "TLSA", "TXT"}
 
@@ -121,7 +124,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		writeResult(w, req.ID, map[string]any{"records": out})
 
 	case "add-record":
-		if !slices.Contains(validTypes, p.Type) || p.Name == "" {
+		if !slices.Contains(validTypes, p.Type) || p.Name == "" || (p.Type == "Dynamic" && p.Content != "") {
 			writeError(w, req.ID, 400, "Invalid DNS record")
 			return
 		}
@@ -131,7 +134,12 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		s.nextID++
 		p.ID = strconv.Itoa(s.nextID)
-		if p.TTL == nil && p.Type != "HTTPS" && p.Type != "SVCB" && p.Type != "Dynamic" {
+		if p.Type == "Dynamic" {
+			// Njalla makes the key; a fake one is fine as long as it is unique.
+			p.Content = fmt.Sprintf("%016x", uint64(s.nextID)*0x9e3779b97f4a7c15)
+			p.UpdateURL = updateURL(p)
+		}
+		if p.TTL == nil && p.Type != "HTTPS" && p.Type != "SVCB" {
 			ttl := int64(DefaultTTL)
 			p.TTL = &ttl
 		}
@@ -147,6 +155,14 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		if msg := cnameConflict(records, p); msg != "" {
 			writeError(w, req.ID, 400, msg)
 			return
+		}
+		if p.Type == "Dynamic" {
+			if records[i].Type != "Dynamic" || p.Content != "" {
+				writeError(w, req.ID, 400, "Invalid DNS record")
+				return
+			}
+			p.Content = records[i].Content
+			p.UpdateURL = updateURL(p)
 		}
 		if p.TTL == nil {
 			p.TTL = records[i].TTL
@@ -188,6 +204,11 @@ func cnameConflict(records []njalla.Record, r njalla.Record) string {
 	return ""
 }
 
+// updateURL builds a Dynamic record's update URL the way Njalla does.
+func updateURL(r njalla.Record) string {
+	return "https://njal.la/update/?h=" + r.Name + "." + r.Domain + "&k=" + r.Content + "&auto"
+}
+
 func indexOf(records []njalla.Record, id string) int {
 	return slices.IndexFunc(records, func(r njalla.Record) bool { return r.ID == id })
 }
@@ -204,6 +225,10 @@ func toWire(r njalla.Record) map[string]any {
 	}
 	if r.Target != "" {
 		m["target"] = r.Target
+	}
+	if r.Type == "Dynamic" {
+		m["update_url"] = r.UpdateURL
+		m["current_ips"] = []string{}
 	}
 	for k, v := range map[string]*int64{"ttl": r.TTL, "prio": r.Prio, "weight": r.Weight, "port": r.Port, "ssh_algorithm": r.SSHAlgorithm, "ssh_type": r.SSHType} {
 		if v != nil {

@@ -96,9 +96,11 @@ code leaves them out. Values that mean the same to DNS are treated as equal.
 
 ## Supported record types
 
-A, AAAA, ANAME, CAA, CNAME, DS, HTTPS, MX, NAPTR, NS, PTR, SRV, SSHFP, SVCB,
-TLSA and TXT. See [docs/resources/record.md](docs/resources/record.md) for which
-attributes each type takes.
+A, AAAA, ANAME, CAA, CNAME, DS, Dynamic, HTTPS, MX, NAPTR, NS, PTR, SRV, SSHFP,
+SVCB, TLSA and TXT. See [docs/resources/record.md](docs/resources/record.md) for
+which attributes each type takes, and its
+[Dynamic DNS section](docs/resources/record.md#dynamic-dns) for keeping the
+update key private.
 
 ## Changing a CNAME into an A record
 

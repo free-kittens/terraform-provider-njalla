@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -45,6 +44,8 @@ type recordItemModel struct {
 	Target       types.String `tfsdk:"target"`
 	SSHAlgorithm types.Int64  `tfsdk:"ssh_algorithm"`
 	SSHType      types.Int64  `tfsdk:"ssh_type"`
+	UpdateKey    types.String `tfsdk:"update_key"`
+	UpdateURL    types.String `tfsdk:"update_url"`
 }
 
 func (d *recordsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -66,7 +67,7 @@ func (d *recordsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 			"type": schema.StringAttribute{
 				Description: "Only records of this type, for example `MX`.",
 				Optional:    true,
-				Validators:  []validator.String{stringvalidator.OneOf(append(slices.Clone(supportedTypes), "Dynamic")...)},
+				Validators:  []validator.String{stringvalidator.OneOf(supportedTypes...)},
 			},
 			"name": schema.StringAttribute{
 				Description: "Only records with this name. Use `@` for the domain itself. Case and a trailing dot are ignored.",
@@ -94,6 +95,10 @@ func (d *recordsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 						"target":        schema.StringAttribute{Computed: true},
 						"ssh_algorithm": schema.Int64Attribute{Computed: true},
 						"ssh_type":      schema.Int64Attribute{Computed: true},
+						"update_key": schema.StringAttribute{Computed: true, Sensitive: true,
+							Description: "Dynamic records only: the secret key for updating the record. Their `content` is null, so the key only appears here."},
+						"update_url": schema.StringAttribute{Computed: true, Sensitive: true,
+							Description: "Dynamic records only: the URL that sets the record to the caller's address. It contains the key."},
 					},
 				},
 			},
@@ -134,13 +139,20 @@ func (d *recordsDataSource) Read(ctx context.Context, req datasource.ReadRequest
 		if !cfg.Name.IsNull() && normalizeName(r.Name) != normalizeName(cfg.Name.ValueString()) {
 			continue
 		}
+		content := r.Content
+		if r.Type == "Dynamic" {
+			content = "" // the update key: only in the sensitive update_key
+		}
+		key, url := dynamicValues(r)
 		out = append(out, recordItemModel{
+			UpdateKey:    key,
+			UpdateURL:    url,
 			ID:           types.StringValue(r.ID),
 			ImportID:     types.StringValue(domain + "/" + r.ID),
 			Type:         types.StringValue(r.Type),
 			Name:         types.StringValue(normalizeName(r.Name)),
-			Content:      optString(normalizeContent(r.Type, r.Content)),
-			RawContent:   optString(r.Content),
+			Content:      optString(normalizeContent(r.Type, content)),
+			RawContent:   optString(content),
 			TTL:          types.Int64PointerValue(r.TTL),
 			Priority:     types.Int64PointerValue(r.Prio),
 			Weight:       types.Int64PointerValue(r.Weight),
