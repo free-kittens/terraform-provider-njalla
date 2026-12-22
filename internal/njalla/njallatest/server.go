@@ -1,0 +1,195 @@
+// Package njallatest is an in-memory fake of the Njalla API's DNS record
+// methods, for tests that must not touch a real account.
+//
+// It copies behaviour we know or suspect the real API has, such as record ids
+// sent as JSON numbers. Anything it gets wrong compared with the real API
+// should be fixed here and covered by a live acceptance test.
+package njallatest
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strconv"
+	"sync"
+	"testing"
+
+	"github.com/free-kittens/terraform-provider-njalla/internal/njalla"
+)
+
+// DefaultTTL is the TTL the fake gives a record created without one. The real
+// default is not documented.
+const DefaultTTL = 10800
+
+var validTypes = []string{"A", "AAAA", "ANAME", "CAA", "CNAME", "DS", "Dynamic", "HTTPS", "MX", "NAPTR", "NS", "PTR", "SRV", "SSHFP", "SVCB", "TLSA", "TXT"}
+
+// Server is a fake Njalla API.
+type Server struct {
+	*httptest.Server
+	Token string
+
+	mu      sync.Mutex
+	nextID  int
+	domains map[string][]njalla.Record
+}
+
+// NewServer starts a fake API that accepts token and owns the given domains.
+// It is closed when the test ends.
+func NewServer(t testing.TB, token string, domains ...string) *Server {
+	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}}
+	for _, d := range domains {
+		s.domains[d] = nil
+	}
+	s.Server = httptest.NewServer(http.HandlerFunc(s.handle))
+	t.Cleanup(s.Close)
+	return s
+}
+
+// Client returns a client for this server.
+func (s *Server) Client() *njalla.Client {
+	return njalla.New(s.Token, njalla.WithEndpoint(s.URL))
+}
+
+// Seed stores a record as it is given, without any checks, and returns its id.
+// Use it to create records the way the Njalla panel might have stored them.
+func (s *Server) Seed(r njalla.Record) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.nextID++
+	r.ID = strconv.Itoa(s.nextID)
+	s.domains[r.Domain] = append(s.domains[r.Domain], r)
+	return r.ID
+}
+
+// Records returns a copy of a domain's records.
+func (s *Server) Records(domain string) []njalla.Record {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.domains[domain])
+}
+
+type request struct {
+	Method string          `json:"method"`
+	Params json.RawMessage `json:"params"`
+	ID     any             `json:"id"`
+}
+
+func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req request
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	if r.Header.Get("Authorization") != "Njalla "+s.Token {
+		writeError(w, req.ID, 403, "Permission denied")
+		return
+	}
+
+	var p njalla.Record
+	if len(req.Params) > 0 {
+		if err := json.Unmarshal(req.Params, &p); err != nil {
+			writeError(w, req.ID, 400, "invalid params: "+err.Error())
+			return
+		}
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	records, ok := s.domains[p.Domain]
+	if !ok {
+		writeError(w, req.ID, 404, "Domain not found")
+		return
+	}
+
+	switch req.Method {
+	case "list-records":
+		out := make([]map[string]any, 0, len(records))
+		for _, rec := range records {
+			out = append(out, toWire(rec))
+		}
+		writeResult(w, req.ID, map[string]any{"records": out})
+
+	case "add-record":
+		if !slices.Contains(validTypes, p.Type) {
+			writeError(w, req.ID, 400, "Invalid record type")
+			return
+		}
+		s.nextID++
+		p.ID = strconv.Itoa(s.nextID)
+		if p.TTL == nil && p.Type != "HTTPS" && p.Type != "SVCB" && p.Type != "Dynamic" {
+			ttl := int64(DefaultTTL)
+			p.TTL = &ttl
+		}
+		s.domains[p.Domain] = append(records, p)
+		writeResult(w, req.ID, toWire(p))
+
+	case "edit-record":
+		i := indexOf(records, p.ID)
+		if i < 0 {
+			writeError(w, req.ID, 404, "Record not found")
+			return
+		}
+		if p.TTL == nil {
+			p.TTL = records[i].TTL
+		}
+		records[i] = p
+		out := toWire(p)
+		delete(out, "id") // the documentation says edit-record returns no id
+		writeResult(w, req.ID, out)
+
+	case "remove-record":
+		i := indexOf(records, p.ID)
+		if i < 0 {
+			writeError(w, req.ID, 404, "Record not found")
+			return
+		}
+		s.domains[p.Domain] = slices.Delete(records, i, i+1)
+		writeResult(w, req.ID, map[string]any{})
+
+	default:
+		writeError(w, req.ID, 404, "Method not found")
+	}
+}
+
+func indexOf(records []njalla.Record, id string) int {
+	return slices.IndexFunc(records, func(r njalla.Record) bool { return r.ID == id })
+}
+
+// toWire encodes a record the way we expect the API to: ids as numbers,
+// unset fields left out.
+func toWire(r njalla.Record) map[string]any {
+	m := map[string]any{"domain": r.Domain, "type": r.Type, "name": r.Name}
+	if id, err := strconv.Atoi(r.ID); err == nil {
+		m["id"] = id
+	} else if r.ID != "" {
+		m["id"] = r.ID
+	}
+	if r.Content != "" {
+		m["content"] = r.Content
+	}
+	if r.Target != "" {
+		m["target"] = r.Target
+	}
+	for k, v := range map[string]*int64{"ttl": r.TTL, "prio": r.Prio, "weight": r.Weight, "port": r.Port, "ssh_algorithm": r.SSHAlgorithm, "ssh_type": r.SSHType} {
+		if v != nil {
+			m[k] = *v
+		}
+	}
+	return m
+}
+
+func writeResult(w http.ResponseWriter, id any, result any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "result": result, "id": id})
+}
+
+func writeError(w http.ResponseWriter, id any, code int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "error": map[string]any{"code": code, "message": msg}, "id": id})
+}

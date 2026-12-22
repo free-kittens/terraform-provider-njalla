@@ -1,0 +1,71 @@
+# Runs on every push and pull request. No Njalla account is used: the tests
+# talk to an in-memory fake of the API, but drive a real `tofu` or
+# `terraform` binary.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go build ./...
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - run: go vet ./...
+
+  opentofu:
+    name: OpenTofu ${{ matrix.version }}
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Latest and the previous minor release.
+        version: ["1.13.*", "1.12.*"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: ${{ matrix.version }}
+          tofu_wrapper: false
+      - name: Test
+        run: |
+          export TF_ACC_TERRAFORM_PATH="$(command -v tofu)"
+          export TF_ACC_PROVIDER_HOST=registry.opentofu.org
+          go test ./... -count=1 -v
+
+  terraform:
+    name: Terraform ${{ matrix.version }}
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["1.17.*"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ matrix.version }}
+          terraform_wrapper: false
+      - name: Test
+        run: |
+          export TF_ACC_TERRAFORM_PATH="$(command -v terraform)"
+          go test ./... -count=1 -v

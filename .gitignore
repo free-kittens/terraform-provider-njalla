@@ -1,0 +1,11 @@
+/terraform-provider-njalla
+/dist/
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+crash.log
+.env
+
+# Saved copy of the Njalla API page: Njalla's own files, not ours to publish.
+/reference/

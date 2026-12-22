@@ -1,0 +1,57 @@
+# Runs the same tests against the real Njalla API, on a domain kept only for
+# testing. Started by hand, and weekly so API changes are noticed.
+#
+# Needs a GitHub environment named "acceptance" with:
+#   secret   NJALLA_API_TOKEN    a token limited to the test domain
+#   variable NJALLA_TEST_DOMAIN  the test domain
+name: acceptance
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions:
+  contents: read
+
+# Never run two acceptance runs at once against the same domain.
+concurrency:
+  group: acceptance
+  cancel-in-progress: false
+
+jobs:
+  acceptance:
+    name: ${{ matrix.cli }}
+    runs-on: ubuntu-latest
+    environment: acceptance
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        cli: [opentofu, terraform]
+    env:
+      TF_ACC: "1"
+      NJALLA_API_TOKEN: ${{ secrets.NJALLA_API_TOKEN }}
+      NJALLA_TEST_DOMAIN: ${{ vars.NJALLA_TEST_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - if: matrix.cli == 'opentofu'
+        uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_wrapper: false
+      - if: matrix.cli == 'terraform'
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+      - name: Test
+        run: |
+          if [ "${{ matrix.cli }}" = opentofu ]; then
+            export TF_ACC_TERRAFORM_PATH="$(command -v tofu)"
+            export TF_ACC_PROVIDER_HOST=registry.opentofu.org
+          else
+            export TF_ACC_TERRAFORM_PATH="$(command -v terraform)"
+          fi
+          go test ./internal/provider/ -count=1 -v -timeout 30m

@@ -1,0 +1,35 @@
+# OpenTofu is the default. Every test also runs with Terraform in CI.
+TOFU      ?= $(shell command -v tofu)
+TERRAFORM ?= $(shell command -v terraform)
+
+.PHONY: build test test-tofu test-terraform test-all testacc testacc-terraform fmt vet
+
+build:
+	go build ./...
+
+# Tests against the fake Njalla API. No account needed.
+test: test-tofu
+
+test-tofu:
+	TF_ACC_TERRAFORM_PATH=$(TOFU) TF_ACC_PROVIDER_HOST=registry.opentofu.org go test ./... -count=1
+
+test-terraform:
+	TF_ACC_TERRAFORM_PATH=$(TERRAFORM) go test ./... -count=1
+
+test-all: test-tofu test-terraform
+
+# Tests against the real API. Needs NJALLA_API_TOKEN and NJALLA_TEST_DOMAIN,
+# and creates and deletes records in that domain.
+testacc:
+	@test -n "$$NJALLA_API_TOKEN" -a -n "$$NJALLA_TEST_DOMAIN" || (echo "Set NJALLA_API_TOKEN and NJALLA_TEST_DOMAIN" && exit 1)
+	TF_ACC=1 TF_ACC_TERRAFORM_PATH=$(TOFU) TF_ACC_PROVIDER_HOST=registry.opentofu.org go test ./internal/provider/ -count=1 -v -timeout 30m
+
+testacc-terraform:
+	@test -n "$$NJALLA_API_TOKEN" -a -n "$$NJALLA_TEST_DOMAIN" || (echo "Set NJALLA_API_TOKEN and NJALLA_TEST_DOMAIN" && exit 1)
+	TF_ACC=1 TF_ACC_TERRAFORM_PATH=$(TERRAFORM) go test ./internal/provider/ -count=1 -v -timeout 30m
+
+fmt:
+	gofmt -w .
+
+vet:
+	go vet ./...
