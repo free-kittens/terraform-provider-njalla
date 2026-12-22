@@ -93,6 +93,45 @@ export NJALLA_TEST_DOMAIN=...
 make testacc                      # or testacc-terraform
 ```
 
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org)
+and releases use [Semantic Versioning](https://semver.org). See
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Why a new provider
+
+[Sighery/terraform-provider-njalla](https://github.com/Sighery/terraform-provider-njalla)
+ran DNS for mahoney.nu for years, and showed that Njalla's API was a good fit for
+OpenTofu and Terraform. This provider is a new codebase, but it wouldn't exist
+without that one. Thank you.
+
+By the end of 2026 it had stood still for a while:
+
+- The last release, v0.10.0, is from August 2022.
+- SRV records were requested in November 2022 ([#69](https://github.com/Sighery/terraform-provider-njalla/issues/69))
+  and are still missing. Migadu, for one, suggests SRV records.
+- Five pull requests are open and unmerged, including support for servers and
+  domain registration ([#74](https://github.com/Sighery/terraform-provider-njalla/pull/74))
+  and dependency updates such as `golang.org/x/net`.
+
+Using it to move mahoney.nu's DNS into code showed some gaps:
+
+| With the old provider | Here |
+|---|---|
+| Importing needs Njalla's record id | Import by `<domain>/<type>/<name>` |
+| `mail.example.com.` and `mail.example.com` show up as a change | Treated as equal |
+| A TXT value stored with quotes shows up as a change | Treated as equal |
+| No SRV records | SRV supported |
+| One resource per record type (`njalla_record_a`, `njalla_record_mx`, …) | One `njalla_record` with a `type` |
+
+It is also built on HashiCorp's older plugin library, SDKv2. This one uses the
+[Plugin Framework](https://developer.hashicorp.com/terraform/plugin/framework),
+which HashiCorp recommends for new providers. It tells an unset value from
+an empty one, validates at plan time and speaks plugin protocol version 6.
+
+Starting over was simpler than taking over: a fresh design could fix the
+import and normalisation problems at the root, and OpenTofu could be the
+first-class target from day one.
+
 ## Licence
 
 [MPL-2.0](LICENSE)
