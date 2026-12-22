@@ -84,6 +84,27 @@ If something depends on how the real API behaves and you've checked it with
 `make testacc` on a test domain, say so in the pull request. If you couldn't,
 say that too: the maintainer runs the real-API tests before each release.
 
+## Privacy rules
+
+Njalla's users care about privacy, and the provider must too. A pull request
+that breaks one of these won't be merged:
+
+- **No calls except to the configured Njalla endpoint.** No telemetry,
+  analytics, crash reporting or update checks, and no dependency that adds
+  them. When you add a dependency, check what it pulls into the provider
+  binary: `go list -deps .`
+- **Never log secrets or user data.** Not the token, not domain names, not
+  record contents, not even at debug level. Error messages may name the API
+  method that failed, but should only include user data when the user needs it
+  to fix the problem.
+- **Mark secrets `Sensitive`.** Tokens, keys and anything similar.
+- **Keep the User-Agent minimal.** Name and version only.
+- **Keep proxies working.** Use the default HTTP transport, or one that still
+  reads the proxy environment variables.
+- **No real data in tests, examples or issues.** Use `example.test`,
+  `example.com` and the documentation address ranges (`192.0.2.0/24`,
+  `2001:db8::/32`).
+
 ## Commit messages
 
 Use [Conventional Commits](https://www.conventionalcommits.org):
