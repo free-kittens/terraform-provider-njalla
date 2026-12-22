@@ -61,4 +61,5 @@ An issue that makes a good case can change that.
 3. `CHANGELOG.md` gets a section for the version, written from the
    `feat` and `fix` commits since the last tag.
 4. A tag `vX.Y.Z` is pushed. GoReleaser builds, signs and publishes the
-   release, and the OpenTofu registry picks it up.
+   release, and the OpenTofu registry picks it up. The details are in
+   [RELEASING.md](RELEASING.md).

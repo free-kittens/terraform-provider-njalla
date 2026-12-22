@@ -3,7 +3,8 @@ version: 2
 
 before:
   hooks:
-    - go mod tidy
+    # Only checks: a release must build from the tagged files as they are.
+    - go mod verify
 
 builds:
   - env:
@@ -45,6 +46,7 @@ signs:
       - "${artifact}"
 
 release:
+  prerelease: auto
   extra_files:
     - glob: terraform-registry-manifest.json
       name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"
