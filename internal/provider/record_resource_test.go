@@ -214,6 +214,52 @@ resource "njalla_record" "test" {
 	})
 }
 
+// A record on the domain itself uses the name "@", and Njalla returns it as
+// "@". The import id includes the content, because a test domain may have
+// other TXT records at the apex.
+func TestRecord_Apex(t *testing.T) {
+	env := newTestEnv(t)
+	content := acctest.RandomWithPrefix("tfacc")
+	env.run(t, resource.TestCase{
+		Steps: []resource.TestStep{
+			{
+				Config: fmt.Sprintf(`
+resource "njalla_record" "apex" {
+  domain  = %q
+  name    = "@"
+  type    = "TXT"
+  content = %q
+  ttl     = 300
+}`, env.Domain, content),
+				Check: resource.TestCheckResourceAttr("njalla_record.apex", "name", "@"),
+			},
+			{
+				ResourceName:      "njalla_record.apex",
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateId:     env.Domain + "/TXT/@/" + content,
+			},
+		},
+	})
+}
+
+func TestRecord_EmptyNameRefused(t *testing.T) {
+	env := newTestEnv(t)
+	env.run(t, resource.TestCase{
+		Steps: []resource.TestStep{{
+			Config: fmt.Sprintf(`
+resource "njalla_record" "bad" {
+  domain  = %q
+  name    = ""
+  type    = "TXT"
+  content = "x"
+}`, env.Domain),
+			PlanOnly:    true,
+			ExpectError: regexp.MustCompile(`string length must be at least 1`),
+		}},
+	})
+}
+
 func TestRecord_Validation(t *testing.T) {
 	env := newTestEnv(t)
 	cases := map[string]struct {

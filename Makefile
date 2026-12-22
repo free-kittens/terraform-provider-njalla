@@ -2,7 +2,7 @@
 TOFU      ?= $(shell command -v tofu)
 TERRAFORM ?= $(shell command -v terraform)
 
-.PHONY: build test test-tofu test-terraform test-all testacc testacc-terraform fmt vet
+.PHONY: build test test-tofu test-terraform test-all testacc testacc-terraform sweep fmt vet
 
 build:
 	go build ./...
@@ -27,6 +27,12 @@ testacc:
 testacc-terraform:
 	@test -n "$$NJALLA_API_TOKEN" -a -n "$$NJALLA_TEST_DOMAIN" || (echo "Set NJALLA_API_TOKEN and NJALLA_TEST_DOMAIN" && exit 1)
 	TF_ACC=1 TF_ACC_TERRAFORM_PATH=$(TERRAFORM) go test ./internal/provider/ -count=1 -v -timeout 30m
+
+# Removes records a failed real-API run left on the test domain. Only touches
+# records the tests create (names starting with tfacc-).
+sweep:
+	@test -n "$$NJALLA_API_TOKEN" -a -n "$$NJALLA_TEST_DOMAIN" || (echo "Set NJALLA_API_TOKEN and NJALLA_TEST_DOMAIN" && exit 1)
+	go test ./internal/provider/ -v -sweep=all -count=1
 
 fmt:
 	gofmt -w .

@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -97,6 +98,8 @@ func (r *recordResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"name": schema.StringAttribute{
 				Description: "Name relative to the domain. Use `@` for the domain itself.",
 				Required:    true,
+				// Njalla refuses an empty name with "Invalid DNS record".
+				Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"content": schema.StringAttribute{
 				Description: "The record's value. Required for every type except HTTPS and SVCB. " +
@@ -105,7 +108,7 @@ func (r *recordResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Optional: true,
 			},
 			"ttl": schema.Int64Attribute{
-				Description:   "Time to live in seconds. Njalla picks a default when it is not set.",
+				Description:   "Time to live in seconds. Any value is accepted. When it is not set, Njalla stores 0.",
 				Optional:      true,
 				Computed:      true,
 				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
@@ -327,8 +330,12 @@ func (r *recordResource) Delete(ctx context.Context, req resource.DeleteRequest,
 	if err == nil {
 		return
 	}
-	// The error codes for "no such record" aren't documented. If the record
-	// is gone, the delete did what it was asked to do.
+	// A record that is already gone is a 404 "not found". Either way, if the
+	// record no longer exists, the delete did what it was asked to do.
+	var apiErr *njalla.Error
+	if errors.As(err, &apiErr) && apiErr.Code == 404 {
+		return
+	}
 	if rec, getErr := r.client.GetRecord(ctx, domain, id); getErr == nil && rec == nil {
 		return
 	}

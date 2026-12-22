@@ -47,13 +47,13 @@ Setting an attribute a type doesn't have is an error at plan time.
 ### Required
 
 - `domain` (String) The domain the record belongs to. Changing it creates a new record.
-- `name` (String) Name relative to the domain. Use `@` for the domain itself.
+- `name` (String) Name relative to the domain. Use `@` for the domain itself; an empty name is refused.
 - `type` (String) Record type. Changing it creates a new record.
 
 ### Optional
 
 - `content` (String) The record's value. Write TXT values without surrounding quotes. Host names may have a trailing dot or not; values that mean the same to DNS are treated as equal.
-- `ttl` (Number) Time to live in seconds. Njalla picks a default when it is not set.
+- `ttl` (Number) Time to live in seconds. Any value is accepted. When it is not set, Njalla stores 0.
 - `priority` (Number)
 - `weight` (Number)
 - `port` (Number)

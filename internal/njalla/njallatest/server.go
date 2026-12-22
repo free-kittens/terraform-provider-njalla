@@ -1,9 +1,12 @@
 // Package njallatest is an in-memory fake of the Njalla API's DNS record
 // methods, for tests that must not touch a real account.
 //
-// It copies behaviour we know or suspect the real API has, such as record ids
-// sent as JSON numbers. Anything it gets wrong compared with the real API
-// should be fixed here and covered by a live acceptance test.
+// It copies how the real API behaved when tested against it on 2026-12-22:
+// record ids are JSON strings, a record created without a TTL is stored
+// with TTL 0, an empty name is refused, a missing record is a 404 "not
+// found", and remove-record answers with the records it removed. Anything
+// it gets wrong compared with the real API should be fixed here and covered
+// by a live acceptance test.
 package njallatest
 
 import (
@@ -18,9 +21,9 @@ import (
 	"github.com/free-kittens/terraform-provider-njalla/internal/njalla"
 )
 
-// DefaultTTL is the TTL the fake gives a record created without one. The real
-// default is not documented.
-const DefaultTTL = 10800
+// DefaultTTL is the TTL a record created without one gets. The real API
+// stores 0 and accepts any value.
+const DefaultTTL = 0
 
 var validTypes = []string{"A", "AAAA", "ANAME", "CAA", "CNAME", "DS", "Dynamic", "HTTPS", "MX", "NAPTR", "NS", "PTR", "SRV", "SSHFP", "SVCB", "TLSA", "TXT"}
 
@@ -116,8 +119,8 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		writeResult(w, req.ID, map[string]any{"records": out})
 
 	case "add-record":
-		if !slices.Contains(validTypes, p.Type) {
-			writeError(w, req.ID, 400, "Invalid record type")
+		if !slices.Contains(validTypes, p.Type) || p.Name == "" {
+			writeError(w, req.ID, 400, "Invalid DNS record")
 			return
 		}
 		s.nextID++
@@ -132,7 +135,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	case "edit-record":
 		i := indexOf(records, p.ID)
 		if i < 0 {
-			writeError(w, req.ID, 404, "Record not found")
+			writeError(w, req.ID, 404, "not found")
 			return
 		}
 		if p.TTL == nil {
@@ -146,11 +149,12 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	case "remove-record":
 		i := indexOf(records, p.ID)
 		if i < 0 {
-			writeError(w, req.ID, 404, "Record not found")
+			writeError(w, req.ID, 404, "not found")
 			return
 		}
+		removed := toWire(records[i])
 		s.domains[p.Domain] = slices.Delete(records, i, i+1)
-		writeResult(w, req.ID, map[string]any{})
+		writeResult(w, req.ID, map[string]any{"records": []map[string]any{removed}})
 
 	default:
 		writeError(w, req.ID, 404, "Method not found")
@@ -161,13 +165,11 @@ func indexOf(records []njalla.Record, id string) int {
 	return slices.IndexFunc(records, func(r njalla.Record) bool { return r.ID == id })
 }
 
-// toWire encodes a record the way we expect the API to: ids as numbers,
-// unset fields left out.
+// toWire encodes a record the way the real API does: id as a string, no
+// domain field, unset fields left out.
 func toWire(r njalla.Record) map[string]any {
-	m := map[string]any{"domain": r.Domain, "type": r.Type, "name": r.Name}
-	if id, err := strconv.Atoi(r.ID); err == nil {
-		m["id"] = id
-	} else if r.ID != "" {
+	m := map[string]any{"type": r.Type, "name": r.Name}
+	if r.ID != "" {
 		m["id"] = r.ID
 	}
 	if r.Content != "" {
