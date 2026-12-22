@@ -100,12 +100,20 @@ A, AAAA, ANAME, CAA, CNAME, DS, HTTPS, MX, NAPTR, NS, PTR, SRV, SSHFP, SVCB,
 TLSA and TXT. See [docs/resources/record.md](docs/resources/record.md) for which
 attributes each type takes.
 
+## Changing a CNAME into an A record
+
+DNS doesn't allow a CNAME next to any other record with the same name, and
+Njalla refuses one. Two ways to switch, both work:
+
+- **Change `type` on the same resource** (and `content` with it). The record
+  is edited in place and keeps its id, so the name is never without a record.
+- **Replace one resource with another.** OpenTofu deletes the old record and
+  creates the new one at the same time. If Njalla refuses the new record
+  because the old one isn't gone yet, the provider waits up to 30 seconds for
+  it.
+
 ## Known limits
 
-- **Changing a CNAME into an A record** (or the reverse) on the same name means
-  one resource is deleted and another created. OpenTofu doesn't promise to do
-  the delete first, and DNS doesn't allow a CNAME next to other records on the same name. If the
-  apply fails, run it again.
 - Not yet: domain settings, DNSSEC, glue records, email forwards, servers, VPNs.
   See the [roadmap](ROADMAP.md).
 

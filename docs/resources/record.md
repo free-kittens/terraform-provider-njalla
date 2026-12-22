@@ -48,7 +48,7 @@ Setting an attribute a type doesn't have is an error at plan time.
 
 - `domain` (String) The domain the record belongs to. Changing it creates a new record.
 - `name` (String) Name relative to the domain. Use `@` for the domain itself; an empty name is refused.
-- `type` (String) Record type. Changing it creates a new record.
+- `type` (String) Record type. Changing it edits the record in place and keeps its id, so a CNAME can become an A record without the name ever being empty.
 
 ### Optional
 
