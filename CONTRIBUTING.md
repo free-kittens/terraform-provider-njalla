@@ -64,8 +64,10 @@ Use a domain that holds nothing important.
 | `internal/njalla` | Client for Njalla's JSON-RPC API |
 | `internal/njalla/njallatest` | Fake API used by the tests |
 | `internal/provider` | Provider, resources, data sources and their tests |
-| `docs/` | Registry documentation |
-| `examples/` | Examples used in the docs |
+| `docs/` | Registry documentation, generated: don't edit by hand |
+| `templates/` | The hand-written parts of the docs |
+| `examples/` | Examples used in the docs, all valid HCL |
+| `scripts/docs.sh` | Generates `docs/` (`make docs`) |
 
 ## Making a change
 
@@ -73,8 +75,11 @@ Use a domain that holds nothing important.
 2. Make the change, with tests. New behaviour needs a test in
    `internal/provider` that runs through the CLI. If the fake API doesn't do
    what the real one does, fix the fake too.
-3. Update `docs/` and `CHANGELOG.md` (under "Unreleased") if users will notice
-   the change.
+3. If users will notice the change, update `CHANGELOG.md` (under
+   "Unreleased") and the docs: attribute descriptions live in the schema in
+   `internal/provider`, everything else in `templates/` and `examples/`.
+   Then run `make docs` and commit what it changes in `docs/`. CI fails if
+   `docs/` doesn't match. It reads the schema with `tofu`, so no Terraform binary is downloaded.
 4. Run `make test-all`, `gofmt -l .` and `go vet ./...`.
 5. Open a pull request. CI tests it with OpenTofu and Terraform and checks the
    commit messages. Pull requests are squash-merged, so the title becomes the

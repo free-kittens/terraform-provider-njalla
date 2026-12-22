@@ -2,7 +2,7 @@
 TOFU      ?= $(shell command -v tofu)
 TERRAFORM ?= $(shell command -v terraform)
 
-.PHONY: build test test-tofu test-terraform test-all testacc testacc-terraform sweep fmt vet
+.PHONY: build test test-tofu test-terraform test-all testacc testacc-terraform sweep fmt vet docs
 
 build:
 	go build ./...
@@ -36,6 +36,11 @@ sweep:
 
 fmt:
 	gofmt -w .
+	$(TOFU) fmt -recursive examples
+
+# Generates docs/ from the schema, templates/ and examples/, with OpenTofu.
+docs:
+	TOFU=$(TOFU) ./scripts/docs.sh
 
 vet:
 	go vet ./...

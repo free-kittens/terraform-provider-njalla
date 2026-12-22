@@ -1,0 +1,74 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+## Example
+
+{{ tffile "examples/resources/njalla_record/resource.tf" }}
+
+## Attributes by record type
+
+| Type | Needs | Can also have |
+|---|---|---|
+| A, AAAA, ANAME, CAA, CNAME, DS, NAPTR, NS, PTR, TLSA, TXT | `content` | `ttl` |
+| MX | `content`, `priority` | `ttl` |
+| SRV | `content` (the target host), `priority`, `weight`, `port` | `ttl` |
+| SSHFP | `content`, `ssh_algorithm`, `ssh_type` | `ttl` |
+| HTTPS, SVCB | `priority`, `target` | |
+| Dynamic | | `ttl` |
+
+Setting an attribute a type doesn't have is an error at plan time.
+
+## Dynamic DNS
+
+A `Dynamic` record points a name at whatever address calls its update URL,
+for a home connection without a fixed IP. Njalla makes the secret key itself,
+so the record takes only a name and, optionally, a TTL:
+
+{{ tffile "examples/resources/njalla_record/dynamic.tf" }}
+
+`tofu output -raw home_update_url` prints the URL for your router or a client
+such as ddclient. It ends in `&auto`, which uses the caller's address;
+replacing that with `&a=<IPv4>` sets a given address instead.
+
+- The key is kept when you rename the record or change its TTL. The URL
+  contains the name, so a rename changes the URL.
+- Changing an existing record into `Dynamic` replaces it, because Njalla only
+  makes Dynamic records new. The new record gets a new key. Changing a
+  Dynamic record into another type edits it in place.
+- `update_key` and `update_url` are marked sensitive, so they aren't shown in
+  plans or output, but they are stored in state. Anyone who can read the
+  state can point the name anywhere. Keep state private, for example with
+  [OpenTofu's state encryption](https://opentofu.org/docs/language/state/encryption/).
+- The addresses the record currently points to aren't in state: they would
+  record your home IP and change on every update. Njalla's API lists them as
+  `current_ips`.
+
+## Changing a CNAME into an A record
+
+DNS doesn't allow a CNAME next to any other record with the same name, and
+Njalla refuses one. Two ways to switch, both work:
+
+- **Change `type` on the same resource** (and `content` with it). The record
+  is edited in place and keeps its id, so the name is never without a record.
+- **Replace one resource with another.** OpenTofu deletes the old record and
+  creates the new one at the same time. If Njalla refuses the new record
+  because the old one isn't gone yet, the provider waits up to 30 seconds for
+  it.
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+{{ tffile "examples/resources/njalla_record/import.tf" }}
+
+Or on the command line: `tofu import njalla_record.mx example.com/MX/@`.
+
+To adopt many records at once, see the
+[`njalla_records` data source](../data-sources/records.md#adopting-existing-records).

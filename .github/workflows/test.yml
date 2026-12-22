@@ -24,6 +24,34 @@ jobs:
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
 
+  docs:
+    # docs/ is generated from the schema, templates/ and examples/. This
+    # fails if someone edited docs/ by hand or forgot to run `make docs`.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: "1.13.*"
+          tofu_wrapper: false
+      - name: Examples are formatted
+        run: tofu fmt -check -recursive -diff examples
+      - name: Generate docs
+        run: ./scripts/docs.sh
+      - name: Docs match
+        run: |
+          if [ -n "$(git status --porcelain docs)" ]; then
+            git --no-pager diff docs
+            git status --short docs
+            echo "::error::docs/ is out of date. Run 'make docs' and commit the result."
+            exit 1
+          fi
+      - name: Docs layout
+        run: go tool tfplugindocs validate --provider-name njalla
+
   opentofu:
     name: OpenTofu ${{ matrix.version }}
     needs: build

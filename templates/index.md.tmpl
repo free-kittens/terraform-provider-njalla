@@ -1,0 +1,22 @@
+---
+page_title: "Njalla Provider"
+description: |-
+  Manage DNS records at Njalla.
+---
+
+# Njalla Provider
+
+Manage DNS records at [Njalla](https://njal.la). Works with OpenTofu and Terraform.
+
+The provider sends nothing but your API calls to Njalla: no telemetry, no
+update checks, and it doesn't log tokens or record values. It honours
+`HTTPS_PROXY`, so the API can be reached through a proxy.
+
+## Example
+
+{{ tffile "examples/provider/provider.tf" }}
+
+Create the token in the Njalla panel's settings, limited to the domains and
+API calls you need.
+
+{{ .SchemaMarkdown | trimspace }}
