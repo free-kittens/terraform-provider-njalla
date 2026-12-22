@@ -3,6 +3,10 @@
 Manage DNS records at [Njalla](https://njal.la) with [OpenTofu](https://opentofu.org).
 It also works with Terraform: every change is tested with both.
 
+Built with the same care for privacy as Njalla: the provider talks only to
+Njalla, sends no telemetry and never logs your token or records. See
+[Privacy](#privacy).
+
 > **Status:** early development, not released yet. DNS records only.
 
 ## Use
@@ -37,6 +41,35 @@ tofu plan
 Create the token in the Njalla panel's settings. A token can be limited to
 some domains, record types and IP addresses. Give it no more than it needs.
 
+## Privacy
+
+People choose Njalla for privacy, so this provider puts it first.
+
+- **It only talks to Njalla.** The provider makes no calls anywhere except the
+  API endpoint you configure: no telemetry, no analytics, no update checks.
+- **It doesn't log your data.** The provider never logs your token, your
+  domains or your records. The token is marked sensitive, so OpenTofu and
+  Terraform hide it in plans and output.
+- **It says little about you.** The User-Agent is
+  `terraform-provider-njalla/<version>` and nothing about your system.
+- **It works through a proxy.** The standard `HTTPS_PROXY` and `NO_PROXY`
+  environment variables are respected. Using Njalla's onion address is being
+  worked on in [#20](https://github.com/free-kittens/terraform-provider-njalla/issues/20).
+
+Some things are outside the provider's control:
+
+- **Your state holds your records.** Every record you manage is stored in the
+  state file, wherever you keep it. OpenTofu can
+  [encrypt state](https://opentofu.org/docs/language/state/encryption/) at rest.
+  The API token is never written to state.
+- **Downloads go through GitHub.** The registries serve the provider's
+  releases from GitHub.
+- **Your CLI may make its own calls.** For example, Terraform contacts
+  HashiCorp's checkpoint service unless `CHECKPOINT_DISABLE` is set.
+
+Contributors follow these rules too: see
+[CONTRIBUTING.md](CONTRIBUTING.md#privacy-rules).
+
 ## Moving existing records in
 
 Import blocks can find a record by type and name, so you don't have to look up
@@ -70,6 +103,7 @@ attributes each type takes.
   the delete first, and DNS doesn't allow a CNAME next to other records on the same name. If the
   apply fails, run it again.
 - Not yet: domain settings, DNSSEC, glue records, email forwards, servers, VPNs.
+  See the [roadmap](ROADMAP.md).
 
 ## Development
 

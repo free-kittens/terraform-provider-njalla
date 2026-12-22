@@ -1,0 +1,58 @@
+name: Bug report
+description: Something doesn't work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Remove your API token, and anything else you
+        don't want public, from everything you paste here.
+        Security problems go through [private reporting](https://github.com/free-kittens/terraform-provider-njalla/security) instead.
+  - type: input
+    id: provider-version
+    attributes:
+      label: Provider version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: cli-version
+    attributes:
+      label: OpenTofu or Terraform version
+      description: Output of `tofu version` or `terraform version`.
+      placeholder: "OpenTofu v1.13.12"
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: The smallest configuration that shows the problem.
+      render: hcl
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Paste the plan or apply output and any error message.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: panel
+    attributes:
+      label: How the record or setting looks in the Njalla panel
+      description: Optional, but often the key to the problem. For example "content is shown as mail.example.com. with a trailing dot".
+  - type: textarea
+    id: debug
+    attributes:
+      label: Debug log
+      description: Optional. Run with `TF_LOG=DEBUG` and paste the provider's part. Check it for your token first.
+      render: shell

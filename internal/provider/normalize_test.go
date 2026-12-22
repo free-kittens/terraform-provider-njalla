@@ -6,11 +6,11 @@ func TestNormalizeContent(t *testing.T) {
 	tests := []struct {
 		typ, in, want string
 	}{
-		{"MX", "mail.mahoney.nu.", "mail.mahoney.nu"},
-		{"MX", "Mail.Mahoney.NU", "mail.mahoney.nu"},
-		{"CNAME", "example.pages.dev.", "example.pages.dev"},
+		{"MX", "mail.example.test.", "mail.example.test"},
+		{"MX", "Mail.Example.TEST", "mail.example.test"},
+		{"CNAME", "site.example.test.", "site.example.test"},
 		{"SRV", "imap.example.test.", "imap.example.test"},
-		{"TXT", `"v=spf1 include:spf.migadu.com -all"`, "v=spf1 include:spf.migadu.com -all"},
+		{"TXT", `"v=spf1 include:spf.example.test -all"`, "v=spf1 include:spf.example.test -all"},
 		{"TXT", "v=spf1 -all", "v=spf1 -all"},
 		{"TXT", `"v=DKIM1; k=rsa; " "p=MIIB"`, "v=DKIM1; k=rsa; p=MIIB"},
 		{"TXT", `"say \"hi\""`, `say "hi"`},
