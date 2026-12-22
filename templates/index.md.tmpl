@@ -10,7 +10,8 @@ Manage DNS records at [Njalla](https://njal.la). Works with OpenTofu and Terrafo
 
 The provider sends nothing but your API calls to Njalla: no telemetry, no
 update checks, and it doesn't log tokens or record values. It honours
-`HTTPS_PROXY`, so the API can be reached through a proxy.
+`HTTPS_PROXY` and `NO_PROXY`, so the API can be reached through a proxy, or
+over Tor (below).
 
 ## Example
 
@@ -18,5 +19,32 @@ update checks, and it doesn't log tokens or record values. It honours
 
 Create the token in the Njalla panel's settings, limited to the domains and
 API calls you need.
+
+## Over Tor
+
+Njalla's API is also on its onion service. Using it hides your IP address
+from Njalla, and hides from your network that you talk to Njalla. Point
+`endpoint` at it:
+
+{{ tffile "examples/provider/onion.tf" }}
+
+and run OpenTofu with `HTTPS_PROXY` set to Tor's SOCKS port, here a Tor
+running on the same machine:
+
+```shell
+HTTPS_PROXY=socks5h://127.0.0.1:9050 tofu plan
+```
+
+- The onion service has a normal, publicly trusted certificate, so nothing
+  about TLS needs changing.
+- `ALL_PROXY` is not read; only `HTTPS_PROXY`.
+- With an onion `endpoint` and no proxy, the provider stops with an error
+  before connecting. Otherwise the onion name would be looked up in ordinary
+  DNS, which shows that you use Njalla's onion service.
+- Tor is slower. The first call waits for Tor to build a circuit, and a busy
+  network can make calls take several seconds. The provider gives up on a
+  call after 60 seconds.
+- The CLI still downloads providers and modules directly. Set `HTTPS_PROXY`
+  for `tofu init` too if that should go over Tor.
 
 {{ .SchemaMarkdown | trimspace }}
