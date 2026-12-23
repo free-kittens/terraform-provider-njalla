@@ -6,6 +6,11 @@
   mail forwarding and DNSSEC settings. Settings Njalla leaves out for a
   domain are null; whois contacts are not read.
 - `njalla_domains` data source: the domains the API token can see.
+- `njalla_domain_settings` resource: mail forwarding, DNSSEC, transfer lock
+  and name servers of a domain you own. Only the settings you set are
+  managed. Destroying it leaves the domain as it is. Name servers are
+  write-only, since Njalla doesn't return them. The plan warns before mail
+  forwarding is turned on, because that replaces the domain's MX records.
 
 ## 0.1.0 (2026-12-22)
 

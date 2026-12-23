@@ -103,7 +103,7 @@ func (p *njallaProvider) Configure(ctx context.Context, req provider.ConfigureRe
 }
 
 func (p *njallaProvider) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{NewRecordResource}
+	return []func() resource.Resource{NewRecordResource, NewDomainSettingsResource}
 }
 
 func (p *njallaProvider) DataSources(context.Context) []func() datasource.DataSource {
