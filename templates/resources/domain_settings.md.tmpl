@@ -28,6 +28,11 @@ name servers but never returns them, so OpenTofu can't see a change made in
 the Njalla panel: the state keeps what was last set. Leave `nameservers` out
 to not manage them at all.
 
+A name server change waits for the registry. It usually takes a few
+seconds, but can take minutes, and Njalla sometimes gives up with
+`njalla API error -32000: Server error`. Nothing is saved to the state then,
+so running apply again tries the change again.
+
 ## Destroying
 
 Destroying this resource changes nothing at Njalla. The domain keeps its
