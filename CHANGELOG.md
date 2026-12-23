@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `njalla_domain` data source: a domain's status, expiry, autorenew, lock,
+  mail forwarding and DNSSEC settings. Settings Njalla leaves out for a
+  domain are null; whois contacts are not read.
+- `njalla_domains` data source: the domains the API token can see.
+
 ## 0.1.0 (2026-12-22)
 
 First release: DNS records. Tested against the real Njalla API with
