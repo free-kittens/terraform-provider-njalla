@@ -11,6 +11,13 @@
   managed. Destroying it leaves the domain as it is. Name servers are
   write-only, since Njalla doesn't return them. The plan warns before mail
   forwarding is turned on, because that replaces the domain's MX records.
+- `njalla_dnssec_record` resource: DS records (or public keys) Njalla sends
+  to the registry for a domain with custom name servers. Records Njalla
+  would drop without an error are refused at plan time, and a record that
+  disappears when the domain goes back to Njalla's name servers is planned
+  again instead of failing the refresh.
+- `edit-domain` calls may take up to 3 minutes, since a name server change
+  waits for the registry. Other calls keep their 60-second limit.
 
 ## 0.1.0 (2026-12-22)
 

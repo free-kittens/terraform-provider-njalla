@@ -69,7 +69,18 @@ type Option func(*Client)
 // WithEndpoint overrides the API endpoint, for example to point at a test server.
 func WithEndpoint(endpoint string) Option { return func(c *Client) { c.endpoint = endpoint } }
 
-// WithHTTPClient sets the HTTP client used for requests.
+// callTimeout is how long one call may take. edit-domain waits for the
+// registry when name servers change: usually a few seconds, but more than a
+// minute was seen on 2026-12-23.
+func callTimeout(method string) time.Duration {
+	if method == "edit-domain" {
+		return 3 * time.Minute
+	}
+	return 60 * time.Second
+}
+
+// WithHTTPClient sets the HTTP client used for requests. Call sets its own
+// time limit per method, so the client needs none.
 func WithHTTPClient(h *http.Client) Option { return func(c *Client) { c.http = h } }
 
 // WithUserAgent sets the User-Agent header.
@@ -80,7 +91,7 @@ func New(token string, opts ...Option) *Client {
 	c := &Client{
 		endpoint:   DefaultEndpoint,
 		token:      token,
-		http:       &http.Client{Timeout: 60 * time.Second},
+		http:       &http.Client{},
 		userAgent:  "terraform-provider-njalla",
 		maxRetries: 4,
 	}
@@ -128,6 +139,9 @@ func (c *Client) Call(ctx context.Context, method string, params, result any) er
 	if err != nil {
 		return fmt.Errorf("encoding %s request: %w", method, err)
 	}
+
+	ctx, cancel := context.WithTimeout(ctx, callTimeout(method))
+	defer cancel()
 
 	for attempt := 0; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))

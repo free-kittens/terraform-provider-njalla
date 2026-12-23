@@ -13,7 +13,11 @@
 // autorenew of each domain. edit-domain answers like get-domain, never
 // returns name servers, and turning mail forwarding on replaces the MX
 // records on @ and the A record on mail with Njalla's own two, which
-// turning it off removes. Anything
+// turning it off removes. The DNSSEC methods answer 403 "Permission
+// denied." unless the domain has custom name servers that aren't Njalla's;
+// add-dnssec returns nothing, drops a record it doesn't accept without an
+// error, and DNSSEC counts as enabled while there is a record. Going back to
+// Njalla's name servers deletes the records. Anything
 // it gets wrong compared with the real API should be fixed here and covered
 // by a live acceptance test.
 package njallatest
@@ -25,6 +29,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -47,6 +52,7 @@ type Server struct {
 	domains map[string][]njalla.Record
 	info    map[string]njalla.Domain
 	ns      map[string][]string
+	ds      map[string][]njalla.DNSSECRecord
 	calls   map[string]int
 }
 
@@ -66,7 +72,7 @@ func NewDomain(name string) njalla.Domain {
 // NewServer starts a fake API that accepts token and owns the given domains.
 // It is closed when the test ends.
 func NewServer(t testing.TB, token string, domains ...string) *Server {
-	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, ns: map[string][]string{}, calls: map[string]int{}}
+	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, ns: map[string][]string{}, ds: map[string][]njalla.DNSSECRecord{}, calls: map[string]int{}}
 	for _, d := range domains {
 		s.domains[d] = nil
 		s.info[d] = NewDomain(d)
@@ -219,12 +225,48 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		if ch.Nameservers != nil {
 			s.ns[ch.Domain] = slices.Clone(*ch.Nameservers)
+			if !s.customNS(ch.Domain) {
+				delete(s.ds, ch.Domain)
+				d.DNSSECEnabled = ptrTo(ch.DNSSEC != nil && *ch.DNSSEC)
+			}
 			if len(*ch.Nameservers) == 0 {
 				delete(s.ns, ch.Domain)
 			}
 		}
 		s.info[ch.Domain] = d
 		writeResult(w, req.ID, d)
+		return
+	case "list-dnssec", "add-dnssec", "remove-dnssec":
+		var in struct {
+			Domain string `json:"domain"`
+			ID     string `json:"id"`
+			njalla.DNSSECRecord
+		}
+		if err := json.Unmarshal(req.Params, &in); err != nil {
+			writeError(w, req.ID, 400, "invalid params: "+err.Error())
+			return
+		}
+		if _, ok := s.info[in.Domain]; !ok || !s.customNS(in.Domain) {
+			writeError(w, req.ID, 403, "Permission denied.")
+			return
+		}
+		switch req.Method {
+		case "list-dnssec":
+			writeResult(w, req.ID, map[string]any{"dnssec": append([]njalla.DNSSECRecord{}, s.ds[in.Domain]...)})
+			return
+		case "add-dnssec":
+			if r := in.DNSSECRecord; r.PublicKey == "" && len(r.Digest) == digestLen[r.DigestType] && r.KeyTag != 0 {
+				s.nextID++
+				r.ID = fmt.Sprintf("FAKEDS%026d", s.nextID)
+				s.ds[in.Domain] = append(s.ds[in.Domain], r)
+			}
+		case "remove-dnssec":
+			s.ds[in.Domain] = slices.DeleteFunc(s.ds[in.Domain], func(r njalla.DNSSECRecord) bool { return r.ID == in.ID })
+		}
+		d := s.info[in.Domain]
+		d.DNSSECEnabled = ptrTo(len(s.ds[in.Domain]) > 0)
+		s.info[in.Domain] = d
+		writeResult(w, req.ID, map[string]any{})
 		return
 	}
 
@@ -323,6 +365,21 @@ func (s *Server) setForwarding(domain string, on bool) {
 		records = append(records, njalla.Record{ID: strconv.Itoa(s.nextID), Domain: domain, Type: "MX", Name: "@", Content: ForwardingMX, TTL: &ttl, Prio: &prio})
 	}
 	s.domains[domain] = records
+}
+
+// digestLen is the hex length of a digest by digest type: SHA-1, SHA-256
+// and SHA-384. The fake only knows dsData domains, like .fyi.
+var digestLen = map[int64]int{1: 40, 2: 64, 4: 96}
+
+// customNS reports whether the domain has custom name servers that aren't
+// Njalla's own. Called with s.mu held.
+func (s *Server) customNS(domain string) bool {
+	for _, n := range s.ns[domain] {
+		if !strings.Contains(n, ".njalla.") {
+			return true
+		}
+	}
+	return false
 }
 
 func ptrTo[T any](v T) *T { return &v }

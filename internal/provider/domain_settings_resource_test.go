@@ -2,9 +2,11 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -22,14 +24,42 @@ var njallaNameservers = []string{"1-you.njalla.no", "2-can.njalla.in", "3-get.nj
 func (e *testEnv) resetDomain(t *testing.T) {
 	t.Helper()
 	t.Cleanup(func() {
+		// Remove DNSSEC records first: going back to Njalla's name servers
+		// deletes them at Njalla at once, but at the registry only minutes
+		// later, and until then the domain fails validation.
+		if list, err := e.client.ListDNSSEC(context.Background(), e.Domain); err == nil {
+			for _, r := range list {
+				if err := e.client.RemoveDNSSEC(context.Background(), e.Domain, r.ID); err != nil {
+					t.Errorf("removing DNSSEC record %s: %v", r.ID, err)
+				}
+			}
+		}
 		f, tr := false, true
 		empty := []string{}
-		if _, err := e.client.EditDomain(context.Background(), e.Domain, njalla.DomainChanges{
+		if err := e.editDomain(njalla.DomainChanges{
 			MailForwarding: &f, DNSSEC: &f, Lock: &tr, Nameservers: &empty,
 		}); err != nil {
 			t.Errorf("resetting %s: %v", e.Domain, err)
 		}
 	})
+}
+
+// editDomain changes the test domain behind the provider's back. A name
+// server change waits for the registry, and Njalla sometimes gives up on it
+// with "-32000 Server error"; setting the same values again is safe, so the
+// tests retry instead of failing on Njalla's bad moment.
+func (e *testEnv) editDomain(ch njalla.DomainChanges) error {
+	var err error
+	for attempt := range 3 {
+		if attempt > 0 {
+			time.Sleep(10 * time.Second)
+		}
+		var apiErr *njalla.Error
+		if _, err = e.client.EditDomain(context.Background(), e.Domain, ch); err == nil || !errors.As(err, &apiErr) || apiErr.Code != -32000 {
+			return err
+		}
+	}
+	return err
 }
 
 // domainHas checks the domain at Njalla, not just the state.
