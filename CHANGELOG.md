@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-23)
+
+Domains: settings, DNSSEC records, glue records and email forwards. Tested
+against the real Njalla API with OpenTofu and Terraform.
 
 - `njalla_domain` data source: a domain's status, expiry, autorenew, lock,
   mail forwarding and DNSSEC settings. Settings Njalla leaves out for a

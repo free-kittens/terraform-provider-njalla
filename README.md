@@ -7,8 +7,8 @@ Built with the same care for privacy as Njalla: the provider talks only to
 Njalla, sends no telemetry and never logs your token or records. See
 [Privacy](#privacy).
 
-> **Status:** v0.1.0, DNS records only. The rest of Njalla's API follows in
-> later releases: see the [roadmap](ROADMAP.md).
+> **Status:** v0.2.0: DNS records and domains. Servers, VPNs and API tokens
+> follow in later releases: see the [roadmap](ROADMAP.md).
 
 ## Use
 
