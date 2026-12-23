@@ -77,3 +77,64 @@ func TestDomainsOnFake(t *testing.T) {
 		t.Fatalf("err = %v, want Permission denied", err)
 	}
 }
+
+func TestEditDomain_SendsOnlySetFields(t *testing.T) {
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Params map[string]any `json:"params"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		got = req.Params
+		_, _ = w.Write([]byte(nuDomain))
+	}))
+	defer srv.Close()
+	c := njalla.New("t", njalla.WithEndpoint(srv.URL))
+
+	f := false
+	empty := []string{}
+	if _, err := c.EditDomain(context.Background(), "example.nu", njalla.DomainChanges{Lock: &f, Nameservers: &empty}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(got)
+	if string(b) != `{"domain":"example.nu","lock":false,"nameservers":[]}` {
+		t.Fatalf("sent %s", b)
+	}
+}
+
+func TestEditDomain_ForwardingReplacesMX(t *testing.T) {
+	ctx := context.Background()
+	srv := njallatest.NewServer(t, "secret", "a.test")
+	c := srv.Client()
+	prio := int64(20)
+	srv.Seed(njalla.Record{Domain: "a.test", Type: "MX", Name: "@", Content: "mx.elsewhere.test", Prio: &prio})
+	srv.Seed(njalla.Record{Domain: "a.test", Type: "TXT", Name: "@", Content: "keep me"})
+
+	on, off := true, false
+	d, err := c.EditDomain(ctx, "a.test", njalla.DomainChanges{MailForwarding: &on})
+	if err != nil || d.MailForwarding == nil || !*d.MailForwarding {
+		t.Fatalf("on: %+v %v", d, err)
+	}
+	var types []string
+	for _, r := range srv.Records("a.test") {
+		types = append(types, r.Type+" "+r.Name+" "+r.Content)
+	}
+	if strings.Join(types, ",") != "TXT @ keep me,A mail "+njallatest.ForwardingMailIP+",MX @ mail" {
+		t.Fatalf("records with forwarding on: %v", types)
+	}
+
+	if _, err := c.EditDomain(ctx, "a.test", njalla.DomainChanges{MailForwarding: &off}); err != nil {
+		t.Fatal(err)
+	}
+	if r := srv.Records("a.test"); len(r) != 1 || r[0].Type != "TXT" {
+		t.Fatalf("records with forwarding off: %+v", r)
+	}
+
+	ns := []string{"ns1.example.org", "ns2.example.org"}
+	if _, err := c.EditDomain(ctx, "a.test", njalla.DomainChanges{Nameservers: &ns}); err != nil {
+		t.Fatal(err)
+	}
+	if got := srv.Nameservers("a.test"); strings.Join(got, ",") != "ns1.example.org,ns2.example.org" {
+		t.Fatalf("nameservers = %v", got)
+	}
+}

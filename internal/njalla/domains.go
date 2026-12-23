@@ -52,3 +52,35 @@ func (c *Client) ListDomains(ctx context.Context) ([]DomainSummary, error) {
 	}
 	return res.Domains, nil
 }
+
+// DomainChanges are the settings edit-domain changes. A nil field is not
+// sent and stays as it is. Nameservers is write-only at Njalla: no method
+// returns it. An empty list means Njalla's own name servers.
+type DomainChanges struct {
+	MailForwarding *bool     `json:"mailforwarding,omitempty"`
+	DNSSEC         *bool     `json:"dnssec,omitempty"`
+	Lock           *bool     `json:"lock,omitempty"`
+	Nameservers    *[]string `json:"nameservers,omitempty"`
+}
+
+// EditDomain changes a domain's settings and returns the domain as Njalla
+// has it afterwards.
+//
+// Njalla ignores keys it doesn't know and treats any non-empty value as
+// true, so the fields are typed to send only real booleans. Turning mail
+// forwarding on replaces the domain's MX records on @ and its A record on
+// mail with Njalla's own, and turning it off removes those.
+func (c *Client) EditDomain(ctx context.Context, name string, ch DomainChanges) (Domain, error) {
+	params := struct {
+		Domain string `json:"domain"`
+		DomainChanges
+	}{name, ch}
+	var d Domain
+	if err := c.Call(ctx, "edit-domain", params, &d); err != nil {
+		return Domain{}, err
+	}
+	if d.Name == "" {
+		return Domain{}, fmt.Errorf("edit-domain returned no domain name")
+	}
+	return d, nil
+}
