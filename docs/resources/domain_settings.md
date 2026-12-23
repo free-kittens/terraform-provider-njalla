@@ -29,6 +29,12 @@ and leaves the domain with no MX record. If you manage your MX records with
 `njalla_record`, the next apply recreates them next to Njalla's. The plan
 shows a warning before forwarding is turned on.
 
+Njalla may also add a TXT record on `arc._domainkey`, its DKIM key for
+forwarded mail. It was seen once in testing, and stayed after forwarding was
+turned off. Delete it by hand if you don't want it.
+
+Turning forwarding off also deletes the domain's email forwards.
+
 ## Name servers
 
 `nameservers = []` means Njalla's own name servers. Njalla's API accepts
