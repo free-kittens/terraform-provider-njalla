@@ -20,6 +20,11 @@
   inside the domain. Creating one for a name that already has glue fails
   instead of silently replacing it, and names are checked at plan time,
   since Njalla stores them exactly as sent.
+- `njalla_email_forward` resource: forwards one address, or every address
+  with `*`, to another. Creating one for an address that already has a
+  forward fails instead of silently replacing it, and turning mail
+  forwarding off, which deletes the forwards, plans them again instead of
+  failing the refresh.
 - `edit-domain` calls may take up to 3 minutes, since a name server change
   waits for the registry. Other calls keep their 60-second limit.
 

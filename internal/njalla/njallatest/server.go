@@ -20,7 +20,11 @@
 // Njalla's name servers deletes the records. Glue records are keyed by
 // their name as sent: add-glue overwrites one with the same name, edit-glue
 // replaces both addresses, and edit-glue and remove-glue answer 404 "not
-// found" for a name they don't have. Anything
+// found" for a name they don't have. Email forwards need mail forwarding
+// on (403 "Permission denied." otherwise), get the domain appended to from
+// and to when they have none, are one per from (adding replaces), are only
+// removed by an exact from and to without any error, and are deleted when
+// mail forwarding is turned off. Anything
 // it gets wrong compared with the real API should be fixed here and covered
 // by a live acceptance test.
 package njallatest
@@ -58,6 +62,7 @@ type Server struct {
 	ns      map[string][]string
 	ds      map[string][]njalla.DNSSECRecord
 	glue    map[string][]njalla.Glue
+	fwd     map[string][]njalla.Forward
 	calls   map[string]int
 }
 
@@ -77,7 +82,7 @@ func NewDomain(name string) njalla.Domain {
 // NewServer starts a fake API that accepts token and owns the given domains.
 // It is closed when the test ends.
 func NewServer(t testing.TB, token string, domains ...string) *Server {
-	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, ns: map[string][]string{}, ds: map[string][]njalla.DNSSECRecord{}, glue: map[string][]njalla.Glue{}, calls: map[string]int{}}
+	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, ns: map[string][]string{}, ds: map[string][]njalla.DNSSECRecord{}, glue: map[string][]njalla.Glue{}, fwd: map[string][]njalla.Forward{}, calls: map[string]int{}}
 	for _, d := range domains {
 		s.domains[d] = nil
 		s.info[d] = NewDomain(d)
@@ -240,6 +245,35 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		s.info[ch.Domain] = d
 		writeResult(w, req.ID, d)
+		return
+	case "list-forwards", "add-forward", "remove-forward":
+		var in struct {
+			Domain string `json:"domain"`
+			From   string `json:"from"`
+			To     string `json:"to"`
+		}
+		if err := json.Unmarshal(req.Params, &in); err != nil {
+			writeError(w, req.ID, 400, "invalid params: "+err.Error())
+			return
+		}
+		d, ok := s.info[in.Domain]
+		if !ok || d.MailForwarding == nil || !*d.MailForwarding {
+			writeError(w, req.ID, 403, "Permission denied.")
+			return
+		}
+		f := njalla.Forward{From: withDomain(in.From, in.Domain), To: withDomain(in.To, in.Domain)}
+		list := s.fwd[in.Domain]
+		switch req.Method {
+		case "list-forwards":
+			writeResult(w, req.ID, map[string]any{"forwards": append([]njalla.Forward{}, list...)})
+		case "add-forward":
+			list = slices.DeleteFunc(list, func(o njalla.Forward) bool { return o.From == f.From })
+			s.fwd[in.Domain] = append(list, f)
+			writeResult(w, req.ID, f)
+		case "remove-forward":
+			s.fwd[in.Domain] = slices.DeleteFunc(list, func(o njalla.Forward) bool { return o == f })
+			writeResult(w, req.ID, map[string]any{})
+		}
 		return
 	case "list-glue", "add-glue", "edit-glue", "remove-glue":
 		// Two decodes: Glue has its own UnmarshalJSON, which would take
@@ -411,6 +445,9 @@ func (s *Server) setForwarding(domain string, on bool) {
 		return (r.Type == "MX" && r.Name == "@" && r.Content == ForwardingMX) ||
 			(r.Type == "A" && r.Name == "mail" && r.Content == ForwardingMailIP)
 	})
+	if !on {
+		delete(s.fwd, domain)
+	}
 	if on {
 		ttl, prio := int64(DefaultTTL), int64(10)
 		s.nextID++
@@ -459,6 +496,14 @@ func nullIfEmpty(s string) any {
 		return nil
 	}
 	return s
+}
+
+// withDomain appends @domain to an address without one, as Njalla does.
+func withDomain(addr, domain string) string {
+	if addr == "" || strings.Contains(addr, "@") {
+		return addr
+	}
+	return addr + "@" + domain
 }
 
 func ptrTo[T any](v T) *T { return &v }

@@ -176,11 +176,11 @@ func (r *dnssecRecordResource) Create(ctx context.Context, req resource.CreateRe
 	rec, err := r.client.AddDNSSEC(ctx, domain, plan.toAPI())
 	switch {
 	case njalla.IsPermissionDenied(err):
-		resp.Diagnostics.AddError("Njalla refused the DNSSEC record", err.Error()+". "+customNSHelp)
+		resp.Diagnostics.AddError("Njalla refused the DNSSEC record", sentence(err)+" "+customNSHelp)
 		return
 	case errors.Is(err, njalla.ErrDNSSECNotStored):
-		resp.Diagnostics.AddError("Njalla didn't store the DNSSEC record", err.Error()+
-			". Check that the record matches the TLD's dnssec_type in njalla_domain: dsData takes a digest, keyData a public key.")
+		resp.Diagnostics.AddError("Njalla didn't store the DNSSEC record", sentence(err)+
+			" Check that the record matches the TLD's dnssec_type in njalla_domain: dsData takes a digest, keyData a public key.")
 		return
 	case err != nil:
 		resp.Diagnostics.AddError("Adding the DNSSEC record failed", err.Error())
