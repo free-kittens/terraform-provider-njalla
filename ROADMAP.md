@@ -19,7 +19,7 @@ The work for each release is tracked as a
 | **v1.0.0** | Stable | Review of names and schema, full docs. After this, breaking changes mean v2. |
 
 Before v1.0.0, a breaking change bumps the minor version and is listed in the
-[changelog](CHANGELOG.md). Pin a version (`version = "~> 0.1.0"`) until then.
+[changelog](CHANGELOG.md). Pin a version (`version = "~> 0.2.0"`) until then.
 
 ## API coverage
 
