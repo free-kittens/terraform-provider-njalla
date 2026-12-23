@@ -17,7 +17,10 @@
 // denied." unless the domain has custom name servers that aren't Njalla's;
 // add-dnssec returns nothing, drops a record it doesn't accept without an
 // error, and DNSSEC counts as enabled while there is a record. Going back to
-// Njalla's name servers deletes the records. Anything
+// Njalla's name servers deletes the records. Glue records are keyed by
+// their name as sent: add-glue overwrites one with the same name, edit-glue
+// replaces both addresses, and edit-glue and remove-glue answer 404 "not
+// found" for a name they don't have. Anything
 // it gets wrong compared with the real API should be fixed here and covered
 // by a live acceptance test.
 package njallatest
@@ -27,6 +30,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,6 +57,7 @@ type Server struct {
 	info    map[string]njalla.Domain
 	ns      map[string][]string
 	ds      map[string][]njalla.DNSSECRecord
+	glue    map[string][]njalla.Glue
 	calls   map[string]int
 }
 
@@ -72,7 +77,7 @@ func NewDomain(name string) njalla.Domain {
 // NewServer starts a fake API that accepts token and owns the given domains.
 // It is closed when the test ends.
 func NewServer(t testing.TB, token string, domains ...string) *Server {
-	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, ns: map[string][]string{}, ds: map[string][]njalla.DNSSECRecord{}, calls: map[string]int{}}
+	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, ns: map[string][]string{}, ds: map[string][]njalla.DNSSECRecord{}, glue: map[string][]njalla.Glue{}, calls: map[string]int{}}
 	for _, d := range domains {
 		s.domains[d] = nil
 		s.info[d] = NewDomain(d)
@@ -236,6 +241,55 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		s.info[ch.Domain] = d
 		writeResult(w, req.ID, d)
 		return
+	case "list-glue", "add-glue", "edit-glue", "remove-glue":
+		// Two decodes: Glue has its own UnmarshalJSON, which would take
+		// over an embedding struct and skip domain.
+		var in struct {
+			Domain string `json:"domain"`
+			Glue   njalla.Glue
+		}
+		if err := json.Unmarshal(req.Params, &in.Glue); err != nil {
+			writeError(w, req.ID, 400, "invalid params: "+err.Error())
+			return
+		}
+		in.Domain = p.Domain
+		if _, ok := s.info[in.Domain]; !ok {
+			writeError(w, req.ID, 403, "Permission denied.")
+			return
+		}
+		list := s.glue[in.Domain]
+		i := slices.IndexFunc(list, func(g njalla.Glue) bool { return g.Name == in.Glue.Name })
+		switch req.Method {
+		case "list-glue":
+			out := make([]map[string]any, 0, len(list))
+			for _, g := range list {
+				out = append(out, map[string]any{"name": g.Name, "address4": nullIfEmpty(g.Address4), "address6": nullIfEmpty(g.Address6)})
+			}
+			writeResult(w, req.ID, map[string]any{"glue": out})
+			return
+		case "remove-glue":
+			if i < 0 {
+				writeError(w, req.ID, 404, "not found")
+				return
+			}
+			s.glue[in.Domain] = slices.Delete(list, i, i+1)
+		default: // add-glue, edit-glue
+			if msg := glueError(in.Glue); msg != "" {
+				writeError(w, req.ID, 400, msg)
+				return
+			}
+			switch {
+			case i >= 0:
+				list[i] = in.Glue
+			case req.Method == "edit-glue":
+				writeError(w, req.ID, 404, "not found")
+				return
+			default:
+				s.glue[in.Domain] = append(list, in.Glue)
+			}
+		}
+		writeResult(w, req.ID, map[string]any{})
+		return
 	case "list-dnssec", "add-dnssec", "remove-dnssec":
 		var in struct {
 			Domain string `json:"domain"`
@@ -380,6 +434,31 @@ func (s *Server) customNS(domain string) bool {
 		}
 	}
 	return false
+}
+
+// glueError returns Njalla's message for addresses it refuses.
+func glueError(g njalla.Glue) string {
+	switch {
+	case g.Address4 == "" && g.Address6 == "":
+		return "IP address needed."
+	case g.Address4 != "" && !isIP(g.Address4, true):
+		return "Invalid IPv4."
+	case g.Address6 != "" && !isIP(g.Address6, false):
+		return "Invalid IPv6."
+	}
+	return ""
+}
+
+func isIP(s string, v4 bool) bool {
+	a, err := netip.ParseAddr(s)
+	return err == nil && a.Is4() == v4
+}
+
+func nullIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }
 
 func ptrTo[T any](v T) *T { return &v }

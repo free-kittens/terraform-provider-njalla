@@ -16,6 +16,10 @@
   would drop without an error are refused at plan time, and a record that
   disappears when the domain goes back to Njalla's name servers is planned
   again instead of failing the refresh.
+- `njalla_glue_record` resource: IPv4 and IPv6 addresses for name servers
+  inside the domain. Creating one for a name that already has glue fails
+  instead of silently replacing it, and names are checked at plan time,
+  since Njalla stores them exactly as sent.
 - `edit-domain` calls may take up to 3 minutes, since a name server change
   waits for the registry. Other calls keep their 60-second limit.
 
