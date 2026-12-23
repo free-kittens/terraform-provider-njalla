@@ -8,7 +8,9 @@
 // change a record's type and returns the id, and a CNAME can't share its name
 // with any other record. Dynamic records get a key made by Njalla in content,
 // an update_url with that key and an empty current_ips; content can't be set for them, and an existing record can't
-// be turned into one. Anything
+// be turned into one. get-domain answers a domain outside the account with
+// 403 "Permission denied.", and list-domains gives name, status, expiry and
+// autorenew of each domain. Anything
 // it gets wrong compared with the real API should be fixed here and covered
 // by a live acceptance test.
 package njallatest
@@ -40,15 +42,30 @@ type Server struct {
 	mu      sync.Mutex
 	nextID  int
 	domains map[string][]njalla.Record
+	info    map[string]njalla.Domain
 	calls   map[string]int
+}
+
+// NewDomain is what get-domain returns for a domain the fake was started
+// with: an active, locked domain with Njalla's defaults, as trailingdot.fyi
+// looked when it was new.
+func NewDomain(name string) njalla.Domain {
+	f, t := false, true
+	ten, three := int64(10), int64(3)
+	return njalla.Domain{
+		Name: name, Status: "active", Expiry: "2027-12-22T13:55:59Z",
+		Autorenew: &f, Locked: &t, MailForwarding: &f, DNSSECEnabled: &f, DNSSECType: "dsData",
+		MaxNameservers: &ten, MaxStaticPages: &three,
+	}
 }
 
 // NewServer starts a fake API that accepts token and owns the given domains.
 // It is closed when the test ends.
 func NewServer(t testing.TB, token string, domains ...string) *Server {
-	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, calls: map[string]int{}}
+	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, calls: map[string]int{}}
 	for _, d := range domains {
 		s.domains[d] = nil
+		s.info[d] = NewDomain(d)
 	}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.handle))
 	t.Cleanup(s.Close)
@@ -69,6 +86,17 @@ func (s *Server) Seed(r njalla.Record) string {
 	r.ID = strconv.Itoa(s.nextID)
 	s.domains[r.Domain] = append(s.domains[r.Domain], r)
 	return r.ID
+}
+
+// SetDomain replaces what get-domain and list-domains return for a domain,
+// adding it to the account if it isn't there.
+func (s *Server) SetDomain(d njalla.Domain) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.domains[d.Name]; !ok {
+		s.domains[d.Name] = nil
+	}
+	s.info[d.Name] = d
 }
 
 // Calls returns how often each API method was called, for tests that check
@@ -122,6 +150,30 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.calls[req.Method]++
+
+	switch req.Method {
+	case "list-domains":
+		names := make([]string, 0, len(s.info))
+		for n := range s.info {
+			names = append(names, n)
+		}
+		slices.Sort(names)
+		out := make([]map[string]any, 0, len(names))
+		for _, n := range names {
+			d := s.info[n]
+			out = append(out, map[string]any{"name": d.Name, "status": d.Status, "expiry": d.Expiry, "autorenew": d.Autorenew})
+		}
+		writeResult(w, req.ID, map[string]any{"domains": out})
+		return
+	case "get-domain":
+		d, ok := s.info[p.Domain]
+		if !ok {
+			writeError(w, req.ID, 403, "Permission denied.")
+			return
+		}
+		writeResult(w, req.ID, d)
+		return
+	}
 
 	records, ok := s.domains[p.Domain]
 	if !ok {
