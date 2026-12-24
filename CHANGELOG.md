@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `njalla_server_types` and `njalla_server_images` data sources: the server
+  types and operating system images Njalla offers. Njalla lists names only,
+  without sizes or prices.
+
 ## 0.2.0 (2026-12-23)
 
 Domains: settings, DNSSEC records, glue records and email forwards. Tested

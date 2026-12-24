@@ -186,6 +186,12 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	s.calls[req.Method]++
 
 	switch req.Method {
+	case "list-server-types":
+		writeResult(w, req.ID, map[string]any{"types": ServerTypes})
+		return
+	case "list-server-images":
+		writeResult(w, req.ID, map[string]any{"images": ServerImages})
+		return
 	case "list-domains":
 		names := make([]string, 0, len(s.info))
 		for n := range s.info {
@@ -505,6 +511,12 @@ func withDomain(addr, domain string) string {
 	}
 	return addr + "@" + domain
 }
+
+// ServerTypes and ServerImages are what Njalla listed on 2026-12-24.
+var (
+	ServerTypes  = []string{"njalla1", "njalla2", "njalla3", "njalla4", "njalla5", "njalla6"}
+	ServerImages = []string{"debian13", "debian12", "ubuntu2604", "ubuntu2404", "rockylinux10", "alpine324", "archlinux", "empty"}
+)
 
 func ptrTo[T any](v T) *T { return &v }
 
