@@ -97,6 +97,15 @@ func TestMoveFromSighery(t *testing.T) {
 			want:     map[string]string{"id": "2975003", "type": "AAAA", "name": "@", "ttl": "10800"},
 		},
 		{
+			// OpenTofu can pass later instances of a resource with several
+			// under this provider's address, once the first has moved.
+			name:     "a later for_each instance, passed under this provider's address",
+			provider: "registry.opentofu.org/free-kittens/njalla",
+			typ:      "njalla_record_mx",
+			raw:      `{"id":"2964070","domain":"example.com","name":"@","ttl":900,"priority":20,"content":"aspmx2.migadu.com"}`,
+			want:     map[string]string{"id": "2964070", "type": "MX", "priority": "20", "content": "aspmx2.migadu.com"},
+		},
+		{
 			name: "CAA",
 			typ:  "njalla_record_caa",
 			raw:  `{"id":"2975004","domain":"example.com","name":"@","ttl":900,"content":"0 issue \"letsencrypt.org\""}`,
@@ -131,6 +140,7 @@ func TestMoveFromSighery_Refused(t *testing.T) {
 	}{
 		{"another provider's resource", "registry.terraform.io/someone/njalla", "njalla_record_a", 0, raw, "Unable to Move Resource State"},
 		{"a Sighery type that isn't a record", "registry.terraform.io/sighery/njalla", "njalla_domain", 0, raw, "Unable to Move Resource State"},
+		{"this provider's own resource type", "registry.opentofu.org/free-kittens/njalla", "njalla_dnssec_record", 0, raw, "Unable to Move Resource State"},
 		{"a newer schema version", "registry.terraform.io/sighery/njalla", "njalla_record_a", 1, raw, "schema version 1"},
 		{"no id in state", "registry.terraform.io/sighery/njalla", "njalla_record_a", 0, `{"domain":"example.com","ttl":900,"content":"192.0.2.1"}`, "Import it instead"},
 	}

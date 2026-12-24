@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Moving from Sighery/njalla no longer fails at random for resources with
+  several instances (`count` or `for_each`). OpenTofu can pass the later
+  instances under this provider's address once the first has moved, and the
+  move now accepts that. The plan failed with "Unable to Move Resource State".
 - `njalla_server_types` and `njalla_server_images` data sources: the server
   types and operating system images Njalla offers. Njalla lists names only,
   without sizes or prices.
