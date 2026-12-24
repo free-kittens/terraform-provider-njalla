@@ -37,7 +37,7 @@ func (r *recordResource) MoveState(context.Context) []resource.StateMover {
 // over unchanged plans no change. Leaving the target state unset tells the
 // framework this mover doesn't handle the source.
 func moveFromSighery(ctx context.Context, req resource.MoveStateRequest, resp *resource.MoveStateResponse) {
-	if !strings.HasSuffix(strings.ToLower(req.SourceProviderAddress), "/sighery/njalla") {
+	if !fromSighery(req.SourceProviderAddress) {
 		return
 	}
 	suffix, ok := strings.CutPrefix(req.SourceTypeName, "njalla_record_")
@@ -99,6 +99,19 @@ func moveFromSighery(ctx context.Context, req resource.MoveStateRequest, resp *r
 		m.Name = types.StringValue("@") // Sighery's default
 	}
 	resp.Diagnostics.Append(resp.TargetState.Set(ctx, m)...)
+}
+
+// fromSighery reports whether a moved resource's source provider may be
+// Sighery/njalla. That is Sighery's own address, but also this provider's:
+// OpenTofu (seen in 1.13) looks the source provider up per resource in the
+// previous run's state, and once it has read one instance of a resource with
+// several (count or for_each), it may already have rewritten that resource to
+// this provider. Later instances then arrive as if they came from here. This
+// provider has no njalla_record_<type> resources of its own, so with those
+// source types this address can only mean Sighery state.
+func fromSighery(address string) bool {
+	address = strings.ToLower(address)
+	return strings.HasSuffix(address, "/sighery/njalla") || strings.HasSuffix(address, "/free-kittens/njalla")
 }
 
 // rawString reads a JSON string, or a number as its text. Anything else,
