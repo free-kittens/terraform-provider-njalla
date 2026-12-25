@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-25)
+
+The server types and images Njalla offers, a fix for moving from
+Sighery/njalla, and Njalla's error text where it was lost. The
+`njalla_server` resource moves to v0.4.0.
 
 - When Njalla sends an error as plain text instead of a code and message,
   as it once did after a slow domain settings change, its text is shown.
@@ -14,6 +18,7 @@
 - `njalla_server_types` and `njalla_server_images` data sources: the server
   types and operating system images Njalla offers. Njalla lists names only,
   without sizes or prices.
+- Dependencies: `golang.org/x/crypto` 0.52.0, `google.golang.org/grpc` 1.83.2.
 
 ## 0.2.0 (2026-12-23)
 
