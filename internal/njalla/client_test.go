@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -104,5 +105,24 @@ func TestRetriesRateLimit(t *testing.T) {
 	}
 	if calls.Load() != 2 {
 		t.Fatalf("calls = %d, want 2", calls.Load())
+	}
+}
+
+// Njalla sometimes sends the error as a plain string. Its text must reach
+// the user instead of a decoding error.
+func TestErrorAsString(t *testing.T) {
+	for body, want := range map[string]string{
+		`{"jsonrpc":"2.0","error":"Something went wrong.","id":"1"}`:                     "njalla API error: Something went wrong.",
+		`{"jsonrpc":"2.0","error":{"code":403,"message":"Permission denied."},"id":"1"}`: "njalla API error 403: Permission denied.",
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(body))
+		}))
+		_, err := njalla.New("t", njalla.WithEndpoint(srv.URL)).ListRecords(context.Background(), "example.test")
+		srv.Close()
+		var apiErr *njalla.Error
+		if !errors.As(err, &apiErr) || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v, want an *njalla.Error containing %q", body, err, want)
+		}
 	}
 }
