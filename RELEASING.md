@@ -78,8 +78,8 @@ The registry finds new versions by itself after that.
    ```
 
    The workflow refuses a tag that isn't a version or isn't on `main`.
-5. Check the release: a zip per platform, `SHA256SUMS`, `SHA256SUMS.sig` and
-   `manifest.json`. To check the signature:
+5. Check the release: a zip and an SBOM (`.sbom.json`) per platform, `SHA256SUMS`,
+   `SHA256SUMS.sig` and `manifest.json`. To check the signature:
 
    ```shell
    gh release download v0.1.0 -R free-kittens/terraform-provider-njalla -p '*SHA256SUMS*' -D /tmp/njalla-check

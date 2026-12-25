@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Each release archive has an SBOM (`.sbom.json`) next to it, covered by
+  the signed `SHA256SUMS`.
 - Moving from Sighery/njalla no longer fails at random for resources with
   several instances (`count` or `for_each`). OpenTofu can pass the later
   instances under this provider's address once the first has moved, and the
