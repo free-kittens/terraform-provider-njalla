@@ -3,7 +3,8 @@ version: 2
 
 before:
   hooks:
-    - go mod tidy
+    # Only checks: a release must build from the tagged files as they are.
+    - go mod verify
 
 builds:
   - env:
@@ -33,6 +34,11 @@ checksum:
   name_template: "{{ .ProjectName }}_{{ .Version }}_SHA256SUMS"
   algorithm: sha256
 
+# An SPDX SBOM per archive, uploaded with the release. The signed SHA256SUMS
+# file covers them too.
+sboms:
+  - artifacts: archive
+
 signs:
   - artifacts: checksum
     args:
@@ -45,9 +51,10 @@ signs:
       - "${artifact}"
 
 release:
+  prerelease: auto
   extra_files:
     - glob: terraform-registry-manifest.json
       name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"
 
-changelog:
-  disable: true
+# No changelog section here: disabling it would also drop the notes that the
+# release workflow passes with --release-notes (taken from CHANGELOG.md).

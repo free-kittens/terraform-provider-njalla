@@ -19,12 +19,41 @@ func TestMain(m *testing.M) {
 // The sweeper removes records that a failed real-API test run left behind on
 // the test domain. It only ever touches records the tests create: names
 // starting with "tfacc-" or "_tfacc-", or a TXT record at "@" whose content
-// starts with "tfacc-". Run it with `make sweep`.
+// starts with "tfacc-", and glue records named "tfacc-...". Run it with
+// `make sweep`.
 func init() {
 	resource.AddTestSweepers("njalla_record", &resource.Sweeper{
 		Name: "njalla_record",
 		F:    sweepRecords,
 	})
+	resource.AddTestSweepers("njalla_glue_record", &resource.Sweeper{
+		Name: "njalla_glue_record",
+		F:    sweepGlue,
+	})
+}
+
+// sweepGlue removes glue records the tests made: names starting with tfacc-.
+func sweepGlue(_ string) error {
+	token, domain := os.Getenv(envToken), os.Getenv("NJALLA_TEST_DOMAIN")
+	if token == "" || domain == "" {
+		return fmt.Errorf("sweeping needs %s and NJALLA_TEST_DOMAIN", envToken)
+	}
+	ctx := context.Background()
+	c := liveClient(token)
+	list, err := c.ListGlue(ctx, domain)
+	if err != nil {
+		return err
+	}
+	for _, g := range list {
+		if !strings.HasPrefix(g.Name, "tfacc-") {
+			continue
+		}
+		if err := c.RemoveGlue(ctx, domain, g.Name); err != nil {
+			return fmt.Errorf("removing glue %s: %w", g.Name, err)
+		}
+		fmt.Printf("removed glue %s\n", g.Name)
+	}
+	return nil
 }
 
 // isTestRecord reports whether a record was made by the tests.
@@ -41,7 +70,7 @@ func sweepRecords(_ string) error {
 		return fmt.Errorf("sweeping needs %s and NJALLA_TEST_DOMAIN", envToken)
 	}
 	ctx := context.Background()
-	c := njalla.New(token)
+	c := liveClient(token)
 	records, err := c.ListRecords(ctx, domain)
 	if err != nil {
 		return err

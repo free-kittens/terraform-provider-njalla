@@ -37,13 +37,23 @@ func newTestEnv(t *testing.T) *testEnv {
 	t.Helper()
 	token, domain := os.Getenv(envToken), os.Getenv("NJALLA_TEST_DOMAIN")
 	if os.Getenv("TF_ACC") != "" && token != "" && domain != "" {
-		return &testEnv{Domain: domain, Live: true, client: njalla.New(token)}
+		return &testEnv{Domain: domain, Live: true, client: liveClient(token)}
 	}
 	fake := njallatest.NewServer(t, "test-token", "example.test")
 	// Point the provider at the fake, even if a real token is set in the shell.
 	t.Setenv(envToken, fake.Token)
 	t.Setenv(envEndpoint, fake.URL)
 	return &testEnv{Domain: "example.test", client: fake.Client(), fake: fake}
+}
+
+// liveClient is the tests' own client for the real API. Like the provider,
+// it uses NJALLA_API_ENDPOINT if set, so a run over the onion endpoint
+// checks its results there too.
+func liveClient(token string) *njalla.Client {
+	if e := os.Getenv(envEndpoint); e != "" {
+		return njalla.New(token, njalla.WithEndpoint(e))
+	}
+	return njalla.New(token)
 }
 
 // run runs the test case: always against the fake, only with TF_ACC against

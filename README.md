@@ -7,7 +7,8 @@ Built with the same care for privacy as Njalla: the provider talks only to
 Njalla, sends no telemetry and never logs your token or records. See
 [Privacy](#privacy).
 
-> **Status:** early development, not released yet. DNS records only.
+> **Status:** v0.3.0: DNS records, domains and Njalla's server catalog.
+> Servers, VPNs and API tokens follow in later releases: see the [roadmap](ROADMAP.md).
 
 ## Use
 
@@ -52,9 +53,11 @@ People choose Njalla for privacy, so this provider puts it first.
   Terraform hide it in plans and output.
 - **It says little about you.** The User-Agent is
   `terraform-provider-njalla/<version>` and nothing about your system.
-- **It works through a proxy.** The standard `HTTPS_PROXY` and `NO_PROXY`
-  environment variables are respected. Using Njalla's onion address is being
-  worked on in [#20](https://github.com/free-kittens/terraform-provider-njalla/issues/20).
+- **It works through a proxy and over Tor.** The standard `HTTPS_PROXY` and
+  `NO_PROXY` environment variables are respected, and `endpoint` can point at
+  Njalla's onion service. See
+  [Over Tor](docs/index.md#over-tor). With an onion endpoint and no proxy the
+  provider stops instead of looking the name up in DNS.
 
 Some things are outside the provider's control:
 
@@ -72,8 +75,13 @@ Contributors follow these rules too: see
 
 ## Moving existing records in
 
-Import blocks can find a record by type and name, so you don't have to look up
-Njalla's record ids first:
+Coming from [Sighery/njalla](https://github.com/Sighery/terraform-provider-njalla)?
+`moved` blocks hand its records over without touching them at Njalla: see
+[Moving from Sighery/njalla](docs/guides/moving-from-sighery.md).
+
+For records made in the Njalla panel or elsewhere, import blocks can find a
+record by type and name, so you don't have to look up Njalla's record ids
+first:
 
 ```hcl
 import {

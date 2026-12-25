@@ -8,7 +8,23 @@
 // change a record's type and returns the id, and a CNAME can't share its name
 // with any other record. Dynamic records get a key made by Njalla in content,
 // an update_url with that key and an empty current_ips; content can't be set for them, and an existing record can't
-// be turned into one. Anything
+// be turned into one. get-domain answers a domain outside the account with
+// 403 "Permission denied.", and list-domains gives name, status, expiry and
+// autorenew of each domain. edit-domain answers like get-domain, never
+// returns name servers, and turning mail forwarding on replaces the MX
+// records on @ and the A record on mail with Njalla's own two, which
+// turning it off removes. The DNSSEC methods answer 403 "Permission
+// denied." unless the domain has custom name servers that aren't Njalla's;
+// add-dnssec returns nothing, drops a record it doesn't accept without an
+// error, and DNSSEC counts as enabled while there is a record. Going back to
+// Njalla's name servers deletes the records. Glue records are keyed by
+// their name as sent: add-glue overwrites one with the same name, edit-glue
+// replaces both addresses, and edit-glue and remove-glue answer 404 "not
+// found" for a name they don't have. Email forwards need mail forwarding
+// on (403 "Permission denied." otherwise), get the domain appended to from
+// and to when they have none, are one per from (adding replaces), are only
+// removed by an exact from and to without any error, and are deleted when
+// mail forwarding is turned off. Anything
 // it gets wrong compared with the real API should be fixed here and covered
 // by a live acceptance test.
 package njallatest
@@ -18,8 +34,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -40,14 +58,34 @@ type Server struct {
 	mu      sync.Mutex
 	nextID  int
 	domains map[string][]njalla.Record
+	info    map[string]njalla.Domain
+	ns      map[string][]string
+	ds      map[string][]njalla.DNSSECRecord
+	glue    map[string][]njalla.Glue
+	fwd     map[string][]njalla.Forward
+	calls   map[string]int
+}
+
+// NewDomain is what get-domain returns for a domain the fake was started
+// with: an active, locked domain with Njalla's defaults, as trailingdot.fyi
+// looked when it was new.
+func NewDomain(name string) njalla.Domain {
+	f, t := false, true
+	ten, three := int64(10), int64(3)
+	return njalla.Domain{
+		Name: name, Status: "active", Expiry: "2027-12-22T13:55:59Z",
+		Autorenew: &f, Locked: &t, MailForwarding: &f, DNSSECEnabled: &f, DNSSECType: "dsData",
+		MaxNameservers: &ten, MaxStaticPages: &three,
+	}
 }
 
 // NewServer starts a fake API that accepts token and owns the given domains.
 // It is closed when the test ends.
 func NewServer(t testing.TB, token string, domains ...string) *Server {
-	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}}
+	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, ns: map[string][]string{}, ds: map[string][]njalla.DNSSECRecord{}, glue: map[string][]njalla.Glue{}, fwd: map[string][]njalla.Forward{}, calls: map[string]int{}}
 	for _, d := range domains {
 		s.domains[d] = nil
+		s.info[d] = NewDomain(d)
 	}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.handle))
 	t.Cleanup(s.Close)
@@ -68,6 +106,43 @@ func (s *Server) Seed(r njalla.Record) string {
 	r.ID = strconv.Itoa(s.nextID)
 	s.domains[r.Domain] = append(s.domains[r.Domain], r)
 	return r.ID
+}
+
+// SetDomain replaces what get-domain and list-domains return for a domain,
+// adding it to the account if it isn't there.
+func (s *Server) SetDomain(d njalla.Domain) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.domains[d.Name]; !ok {
+		s.domains[d.Name] = nil
+	}
+	s.info[d.Name] = d
+}
+
+// Nameservers returns the custom name servers last set with edit-domain, or
+// nil for Njalla's own. The API itself never returns them.
+func (s *Server) Nameservers(domain string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.ns[domain])
+}
+
+// The records Njalla adds when mail forwarding is turned on.
+const (
+	ForwardingMailIP = "95.215.19.18"
+	ForwardingMX     = "mail"
+)
+
+// Calls returns how often each API method was called, for tests that check
+// what a change sent to Njalla.
+func (s *Server) Calls() map[string]int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]int, len(s.calls))
+	for k, v := range s.calls {
+		out[k] = v
+	}
+	return out
 }
 
 // Records returns a copy of a domain's records.
@@ -108,6 +183,186 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.calls[req.Method]++
+
+	switch req.Method {
+	case "list-server-types":
+		writeResult(w, req.ID, map[string]any{"types": ServerTypes})
+		return
+	case "list-server-images":
+		writeResult(w, req.ID, map[string]any{"images": ServerImages})
+		return
+	case "list-domains":
+		names := make([]string, 0, len(s.info))
+		for n := range s.info {
+			names = append(names, n)
+		}
+		slices.Sort(names)
+		out := make([]map[string]any, 0, len(names))
+		for _, n := range names {
+			d := s.info[n]
+			out = append(out, map[string]any{"name": d.Name, "status": d.Status, "expiry": d.Expiry, "autorenew": d.Autorenew})
+		}
+		writeResult(w, req.ID, map[string]any{"domains": out})
+		return
+	case "get-domain":
+		d, ok := s.info[p.Domain]
+		if !ok {
+			writeError(w, req.ID, 403, "Permission denied.")
+			return
+		}
+		writeResult(w, req.ID, d)
+		return
+	case "edit-domain":
+		var ch struct {
+			Domain string `json:"domain"`
+			njalla.DomainChanges
+		}
+		if err := json.Unmarshal(req.Params, &ch); err != nil {
+			writeError(w, req.ID, 400, "invalid params: "+err.Error())
+			return
+		}
+		d, ok := s.info[ch.Domain]
+		if !ok {
+			writeError(w, req.ID, 403, "Permission denied.")
+			return
+		}
+		if ch.MailForwarding != nil && (d.MailForwarding == nil || *d.MailForwarding != *ch.MailForwarding) {
+			s.setForwarding(ch.Domain, *ch.MailForwarding)
+		}
+		if ch.MailForwarding != nil {
+			d.MailForwarding = ptrTo(*ch.MailForwarding)
+		}
+		if ch.DNSSEC != nil {
+			d.DNSSECEnabled = ptrTo(*ch.DNSSEC)
+		}
+		if ch.Lock != nil {
+			d.Locked = ptrTo(*ch.Lock)
+		}
+		if ch.Nameservers != nil {
+			s.ns[ch.Domain] = slices.Clone(*ch.Nameservers)
+			if !s.customNS(ch.Domain) {
+				delete(s.ds, ch.Domain)
+				d.DNSSECEnabled = ptrTo(ch.DNSSEC != nil && *ch.DNSSEC)
+			}
+			if len(*ch.Nameservers) == 0 {
+				delete(s.ns, ch.Domain)
+			}
+		}
+		s.info[ch.Domain] = d
+		writeResult(w, req.ID, d)
+		return
+	case "list-forwards", "add-forward", "remove-forward":
+		var in struct {
+			Domain string `json:"domain"`
+			From   string `json:"from"`
+			To     string `json:"to"`
+		}
+		if err := json.Unmarshal(req.Params, &in); err != nil {
+			writeError(w, req.ID, 400, "invalid params: "+err.Error())
+			return
+		}
+		d, ok := s.info[in.Domain]
+		if !ok || d.MailForwarding == nil || !*d.MailForwarding {
+			writeError(w, req.ID, 403, "Permission denied.")
+			return
+		}
+		f := njalla.Forward{From: withDomain(in.From, in.Domain), To: withDomain(in.To, in.Domain)}
+		list := s.fwd[in.Domain]
+		switch req.Method {
+		case "list-forwards":
+			writeResult(w, req.ID, map[string]any{"forwards": append([]njalla.Forward{}, list...)})
+		case "add-forward":
+			list = slices.DeleteFunc(list, func(o njalla.Forward) bool { return o.From == f.From })
+			s.fwd[in.Domain] = append(list, f)
+			writeResult(w, req.ID, f)
+		case "remove-forward":
+			s.fwd[in.Domain] = slices.DeleteFunc(list, func(o njalla.Forward) bool { return o == f })
+			writeResult(w, req.ID, map[string]any{})
+		}
+		return
+	case "list-glue", "add-glue", "edit-glue", "remove-glue":
+		// Two decodes: Glue has its own UnmarshalJSON, which would take
+		// over an embedding struct and skip domain.
+		var in struct {
+			Domain string `json:"domain"`
+			Glue   njalla.Glue
+		}
+		if err := json.Unmarshal(req.Params, &in.Glue); err != nil {
+			writeError(w, req.ID, 400, "invalid params: "+err.Error())
+			return
+		}
+		in.Domain = p.Domain
+		if _, ok := s.info[in.Domain]; !ok {
+			writeError(w, req.ID, 403, "Permission denied.")
+			return
+		}
+		list := s.glue[in.Domain]
+		i := slices.IndexFunc(list, func(g njalla.Glue) bool { return g.Name == in.Glue.Name })
+		switch req.Method {
+		case "list-glue":
+			out := make([]map[string]any, 0, len(list))
+			for _, g := range list {
+				out = append(out, map[string]any{"name": g.Name, "address4": nullIfEmpty(g.Address4), "address6": nullIfEmpty(g.Address6)})
+			}
+			writeResult(w, req.ID, map[string]any{"glue": out})
+			return
+		case "remove-glue":
+			if i < 0 {
+				writeError(w, req.ID, 404, "not found")
+				return
+			}
+			s.glue[in.Domain] = slices.Delete(list, i, i+1)
+		default: // add-glue, edit-glue
+			if msg := glueError(in.Glue); msg != "" {
+				writeError(w, req.ID, 400, msg)
+				return
+			}
+			switch {
+			case i >= 0:
+				list[i] = in.Glue
+			case req.Method == "edit-glue":
+				writeError(w, req.ID, 404, "not found")
+				return
+			default:
+				s.glue[in.Domain] = append(list, in.Glue)
+			}
+		}
+		writeResult(w, req.ID, map[string]any{})
+		return
+	case "list-dnssec", "add-dnssec", "remove-dnssec":
+		var in struct {
+			Domain string `json:"domain"`
+			ID     string `json:"id"`
+			njalla.DNSSECRecord
+		}
+		if err := json.Unmarshal(req.Params, &in); err != nil {
+			writeError(w, req.ID, 400, "invalid params: "+err.Error())
+			return
+		}
+		if _, ok := s.info[in.Domain]; !ok || !s.customNS(in.Domain) {
+			writeError(w, req.ID, 403, "Permission denied.")
+			return
+		}
+		switch req.Method {
+		case "list-dnssec":
+			writeResult(w, req.ID, map[string]any{"dnssec": append([]njalla.DNSSECRecord{}, s.ds[in.Domain]...)})
+			return
+		case "add-dnssec":
+			if r := in.DNSSECRecord; r.PublicKey == "" && len(r.Digest) == digestLen[r.DigestType] && r.KeyTag != 0 {
+				s.nextID++
+				r.ID = fmt.Sprintf("FAKEDS%026d", s.nextID)
+				s.ds[in.Domain] = append(s.ds[in.Domain], r)
+			}
+		case "remove-dnssec":
+			s.ds[in.Domain] = slices.DeleteFunc(s.ds[in.Domain], func(r njalla.DNSSECRecord) bool { return r.ID == in.ID })
+		}
+		d := s.info[in.Domain]
+		d.DNSSECEnabled = ptrTo(len(s.ds[in.Domain]) > 0)
+		s.info[in.Domain] = d
+		writeResult(w, req.ID, map[string]any{})
+		return
+	}
 
 	records, ok := s.domains[p.Domain]
 	if !ok {
@@ -185,6 +440,85 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		writeError(w, req.ID, 404, "Method not found")
 	}
 }
+
+// setForwarding changes the records the way turning mail forwarding on or
+// off did on the real API. Called with s.mu held.
+func (s *Server) setForwarding(domain string, on bool) {
+	records := slices.DeleteFunc(s.domains[domain], func(r njalla.Record) bool {
+		if on {
+			return (r.Type == "MX" && r.Name == "@") || (r.Type == "A" && r.Name == "mail")
+		}
+		return (r.Type == "MX" && r.Name == "@" && r.Content == ForwardingMX) ||
+			(r.Type == "A" && r.Name == "mail" && r.Content == ForwardingMailIP)
+	})
+	if !on {
+		delete(s.fwd, domain)
+	}
+	if on {
+		ttl, prio := int64(DefaultTTL), int64(10)
+		s.nextID++
+		records = append(records, njalla.Record{ID: strconv.Itoa(s.nextID), Domain: domain, Type: "A", Name: "mail", Content: ForwardingMailIP, TTL: &ttl})
+		s.nextID++
+		records = append(records, njalla.Record{ID: strconv.Itoa(s.nextID), Domain: domain, Type: "MX", Name: "@", Content: ForwardingMX, TTL: &ttl, Prio: &prio})
+	}
+	s.domains[domain] = records
+}
+
+// digestLen is the hex length of a digest by digest type: SHA-1, SHA-256
+// and SHA-384. The fake only knows dsData domains, like .fyi.
+var digestLen = map[int64]int{1: 40, 2: 64, 4: 96}
+
+// customNS reports whether the domain has custom name servers that aren't
+// Njalla's own. Called with s.mu held.
+func (s *Server) customNS(domain string) bool {
+	for _, n := range s.ns[domain] {
+		if !strings.Contains(n, ".njalla.") {
+			return true
+		}
+	}
+	return false
+}
+
+// glueError returns Njalla's message for addresses it refuses.
+func glueError(g njalla.Glue) string {
+	switch {
+	case g.Address4 == "" && g.Address6 == "":
+		return "IP address needed."
+	case g.Address4 != "" && !isIP(g.Address4, true):
+		return "Invalid IPv4."
+	case g.Address6 != "" && !isIP(g.Address6, false):
+		return "Invalid IPv6."
+	}
+	return ""
+}
+
+func isIP(s string, v4 bool) bool {
+	a, err := netip.ParseAddr(s)
+	return err == nil && a.Is4() == v4
+}
+
+func nullIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+// withDomain appends @domain to an address without one, as Njalla does.
+func withDomain(addr, domain string) string {
+	if addr == "" || strings.Contains(addr, "@") {
+		return addr
+	}
+	return addr + "@" + domain
+}
+
+// ServerTypes and ServerImages are what Njalla listed on 2026-12-24.
+var (
+	ServerTypes  = []string{"njalla1", "njalla2", "njalla3", "njalla4", "njalla5", "njalla6"}
+	ServerImages = []string{"debian13", "debian12", "ubuntu2604", "ubuntu2404", "rockylinux10", "alpine324", "archlinux", "empty"}
+)
+
+func ptrTo[T any](v T) *T { return &v }
 
 // cnameConflict returns Njalla's error message when r would share its name
 // with a CNAME, or be a CNAME sharing its name with another record. A record

@@ -1,0 +1,56 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+## Example
+
+{{ tffile "examples/resources/njalla_domain_settings/resource.tf" }}
+
+## Before you turn on mail forwarding
+
+Turning `mail_forwarding` on **deletes the domain's MX records on `@` and its
+A record on `mail`**, and adds Njalla's own: an A record for `mail` and an
+MX record for `@` pointing at it. Turning it off deletes Njalla's two again
+and leaves the domain with no MX record. If you manage your MX records with
+`njalla_record`, the next apply recreates them next to Njalla's. The plan
+shows a warning before forwarding is turned on.
+
+Njalla may also add a TXT record on `arc._domainkey`, its DKIM key for
+forwarded mail. It was seen once in testing, and stayed after forwarding was
+turned off. Delete it by hand if you don't want it.
+
+Turning forwarding off also deletes the domain's email forwards.
+
+## Name servers
+
+`nameservers = []` means Njalla's own name servers. Njalla's API accepts
+name servers but never returns them, so OpenTofu can't see a change made in
+the Njalla panel: the state keeps what was last set. Leave `nameservers` out
+to not manage them at all.
+
+A name server change waits for the registry. It usually takes a few
+seconds, but can take minutes, and Njalla sometimes gives up with
+`njalla API error -32000: Server error`. Nothing is saved to the state then,
+so running apply again tries the change again.
+
+## Destroying
+
+Destroying this resource changes nothing at Njalla. The domain keeps its
+settings, and is only removed from the state, with a warning. Putting
+settings back on destroy could take a live domain offline or break DNSSEC
+validation, so that's left to you.
+
+## Import
+
+{{ tffile "examples/resources/njalla_domain_settings/import.tf" }}
+
+Or on the command line: `tofu import njalla_domain_settings.example example.com`.
+Name servers can't be imported, since Njalla doesn't return them.
+
+{{ .SchemaMarkdown | trimspace }}

@@ -1,0 +1,58 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+## Example
+
+{{ tffile "examples/resources/njalla_dnssec_record/resource.tf" }}
+
+## Which DNSSEC do you need?
+
+- **Njalla hosts your DNS** (Njalla's name servers): you don't need this
+  resource. Set `dnssec = true` in `njalla_domain_settings`, and Njalla signs
+  the domain and sends the DS record to the registry itself. Njalla refuses
+  DNSSEC records for these domains.
+- **Your DNS is hosted elsewhere** (custom name servers): your DNS host signs
+  the domain and gives you a DS record. This resource sends it to the
+  registry through Njalla.
+
+Switching the domain back to Njalla's name servers deletes its DNSSEC
+records. Since name servers can't be read back from Njalla, a switch made in
+the Njalla panel shows up as the record being gone, and the next plan creates
+it again. That apply fails until the name servers are custom again.
+
+## Moving back to Njalla's name servers
+
+Njalla deletes the record at once, but the registry keeps publishing it for
+several minutes, and resolvers can cache it for its TTL, often an hour. If
+the name servers change first, validating resolvers see a DS record that no
+key matches, and the domain stops resolving for them until it's gone. Move
+back in two applies:
+
+1. Remove the `njalla_dnssec_record` and apply. Wait until the DS record is
+   gone from public DNS, and then for its TTL.
+2. Set `nameservers = []` in `njalla_domain_settings` and apply. Set
+   `dnssec = true` there too if Njalla should sign the domain.
+
+## What Njalla doesn't check
+
+Njalla accepts a DNSSEC record it won't store without an error, for example
+a digest of the wrong length or a public key on a TLD that takes digests.
+The provider checks the digest against `digest_type` at plan time, and
+checks after creating that the record is really there.
+
+Njalla also takes the same record twice. Each copy gets its own id.
+
+## Import
+
+{{ tffile "examples/resources/njalla_dnssec_record/import.tf" }}
+
+The ids are in the Njalla panel under DNSSEC.
+
+{{ .SchemaMarkdown | trimspace }}

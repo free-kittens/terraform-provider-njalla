@@ -1,0 +1,35 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+## Example
+
+{{ tffile "examples/resources/njalla_email_forward/resource.tf" }}
+
+Turning on mail forwarding replaces the domain's MX records with Njalla's.
+Read the `njalla_domain_settings` docs before you do.
+
+## How Njalla keeps forwards
+
+- An address has one forward. Creating a forward for an address that
+  already has one fails, since Njalla would replace it silently: import it
+  instead. Changing `to` edits the forward in place.
+- `from = "*"` forwards every address that has no forward of its own.
+- Turning mail forwarding off deletes every forward of the domain. The next
+  plan then creates them again, which fails until forwarding is back on.
+- Njalla appends the domain to an address without one, so `to` must be a
+  full address: a typo can't quietly become an address on your own domain.
+
+## Import
+
+{{ tffile "examples/resources/njalla_email_forward/import.tf" }}
+
+Or on the command line: `tofu import njalla_email_forward.info example.com/info`.
+
+{{ .SchemaMarkdown | trimspace }}

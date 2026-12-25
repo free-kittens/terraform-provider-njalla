@@ -9,13 +9,49 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 )
 
 // DefaultEndpoint is Njalla's API endpoint.
 const DefaultEndpoint = "https://njal.la/api/1/"
+
+// OnionEndpoint is the same API on Njalla's onion service, as announced in
+// the Onion-Location header of https://njal.la/. Reach it through Tor, with
+// HTTPS_PROXY=socks5h://127.0.0.1:9050.
+const OnionEndpoint = "https://njallalafimoej5i4eg7vlnqjvmb6zhdh27qxcatdn647jtwwwui3nad.onion/api/1/"
+
+// CheckProxy returns an error when endpoint is an onion address that proxy
+// would not send through a proxy. Without one, the onion name would be looked
+// up in ordinary DNS before failing, which tells the resolver, and anyone
+// watching the network, that Njalla's onion service is in use. proxy is
+// normally http.ProxyFromEnvironment, which the default transport uses too.
+func CheckProxy(endpoint string, proxy func(*http.Request) (*url.URL, error)) error {
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return fmt.Errorf("invalid endpoint: %w", err)
+	}
+	if !strings.HasSuffix(strings.ToLower(u.Hostname()), ".onion") {
+		return nil
+	}
+	p, err := proxy(&http.Request{Method: http.MethodPost, URL: u, Header: http.Header{}})
+	if err != nil {
+		return fmt.Errorf("finding the proxy for %s: %w", u.Host, err)
+	}
+	if p == nil {
+		env := "HTTPS_PROXY"
+		if u.Scheme == "http" {
+			env = "HTTP_PROXY"
+		}
+		return fmt.Errorf("the endpoint is an onion address, but no proxy is set for it, so it can't be reached "+
+			"and its name would be looked up in ordinary DNS. Set %s to Tor's SOCKS port, for example "+
+			"%s=socks5h://127.0.0.1:9050, and leave .onion out of NO_PROXY. ALL_PROXY is not read", env, env)
+	}
+	return nil
+}
 
 // Client calls the Njalla API with a token.
 type Client struct {
@@ -33,7 +69,18 @@ type Option func(*Client)
 // WithEndpoint overrides the API endpoint, for example to point at a test server.
 func WithEndpoint(endpoint string) Option { return func(c *Client) { c.endpoint = endpoint } }
 
-// WithHTTPClient sets the HTTP client used for requests.
+// callTimeout is how long one call may take. edit-domain waits for the
+// registry when name servers change: usually a few seconds, but more than a
+// minute was seen on 2026-12-23.
+func callTimeout(method string) time.Duration {
+	if method == "edit-domain" {
+		return 3 * time.Minute
+	}
+	return 60 * time.Second
+}
+
+// WithHTTPClient sets the HTTP client used for requests. Call sets its own
+// time limit per method, so the client needs none.
 func WithHTTPClient(h *http.Client) Option { return func(c *Client) { c.http = h } }
 
 // WithUserAgent sets the User-Agent header.
@@ -44,7 +91,7 @@ func New(token string, opts ...Option) *Client {
 	c := &Client{
 		endpoint:   DefaultEndpoint,
 		token:      token,
-		http:       &http.Client{Timeout: 60 * time.Second},
+		http:       &http.Client{},
 		userAgent:  "terraform-provider-njalla",
 		maxRetries: 4,
 	}
@@ -60,7 +107,24 @@ type Error struct {
 	Message string `json:"message"`
 }
 
-func (e *Error) Error() string { return fmt.Sprintf("njalla API error %d: %s", e.Code, e.Message) }
+func (e *Error) Error() string {
+	if e.Code == 0 {
+		return "njalla API error: " + e.Message
+	}
+	return fmt.Sprintf("njalla API error %d: %s", e.Code, e.Message)
+}
+
+// UnmarshalJSON also takes an error that is a plain string, without a
+// code, which Njalla sometimes sends: it did after a slow edit-domain.
+func (e *Error) UnmarshalJSON(b []byte) error {
+	var msg string
+	if json.Unmarshal(b, &msg) == nil {
+		*e = Error{Message: msg}
+		return nil
+	}
+	type plain Error
+	return json.Unmarshal(b, (*plain)(e))
+}
 
 type rpcRequest struct {
 	JSONRPC string `json:"jsonrpc"`
@@ -92,6 +156,9 @@ func (c *Client) Call(ctx context.Context, method string, params, result any) er
 	if err != nil {
 		return fmt.Errorf("encoding %s request: %w", method, err)
 	}
+
+	ctx, cancel := context.WithTimeout(ctx, callTimeout(method))
+	defer cancel()
 
 	for attempt := 0; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))

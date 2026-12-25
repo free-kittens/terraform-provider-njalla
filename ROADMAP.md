@@ -12,14 +12,15 @@ The work for each release is tracked as a
 
 | Version | Area | Contents |
 |---|---|---|
-| **v0.1.0** | DNS records | `njalla_record` for every record type, import by name, tested against the real API, published to the OpenTofu registry |
+| **v0.1.0** | DNS records | `njalla_record` for every record type, import by name, tested against the real API, `moved` blocks and a guide for leaving Sighery/njalla, published to the OpenTofu registry |
 | **v0.2.0** | Domains | Domain settings (DNSSEC, lock, nameservers, mail forwarding), DNSSEC records, glue records, email forwards, domain data sources |
-| **v0.3.0** | Servers | `njalla_server`, server type and image data sources |
-| **v0.4.0** | VPN and API tokens | `njalla_vpn`, `njalla_api_token` (for example a token limited to ACME challenges) |
-| **v1.0.0** | Stable | Review of names and schema, full docs, guide for moving from Sighery/njalla. After this, breaking changes mean v2. |
+| **v0.3.0** | Server catalog | `njalla_server_types` and `njalla_server_images` data sources |
+| **v0.4.0** | Servers | `njalla_server` |
+| **v0.5.0** | VPN and API tokens | `njalla_vpn`, `njalla_api_token` (for example a token limited to ACME challenges) |
+| **v1.0.0** | Stable | Review of names and schema, full docs. After this, breaking changes mean v2. |
 
 Before v1.0.0, a breaking change bumps the minor version and is listed in the
-[changelog](CHANGELOG.md). Pin a version (`version = "~> 0.1.0"`) until then.
+[changelog](CHANGELOG.md). Pin a version (`version = "~> 0.3.0"`) until then.
 
 ## API coverage
 
@@ -32,11 +33,11 @@ Before v1.0.0, a breaking change bumps the minor version and is listed in the
 | `add-dnssec`, `list-dnssec`, `remove-dnssec` | `njalla_dnssec_record` resource | v0.2.0 |
 | `add-glue`, `edit-glue`, `list-glue`, `remove-glue` | `njalla_glue_record` resource | v0.2.0 |
 | `add-forward`, `list-forwards`, `remove-forward` | `njalla_email_forward` resource | v0.2.0 |
-| `add-server`, `get-server`, `edit-server`, `remove-server`, `reset-server`, `check-task` | `njalla_server` resource | v0.3.0 |
+| `add-server`, `get-server`, `edit-server`, `remove-server`, `reset-server`, `check-task` | `njalla_server` resource | v0.4.0 |
 | `list-server-types`, `list-server-images` | `njalla_server_types`, `njalla_server_images` data sources | v0.3.0 |
-| `add-vpn`, `get-vpn`, `edit-vpn`, `remove-vpn` | `njalla_vpn` resource | v0.4.0 |
-| `add-token`, `edit-token`, `list-tokens`, `remove-token` | `njalla_api_token` resource | v0.4.0 |
-| `get-tlds` | `njalla_tlds` data source | v0.4.0 |
+| `add-vpn`, `get-vpn`, `edit-vpn`, `remove-vpn` | `njalla_vpn` resource | v0.5.0 |
+| `add-token`, `edit-token`, `list-tokens`, `remove-token` | `njalla_api_token` resource | v0.5.0 |
+| `get-tlds` | `njalla_tlds` data source | v0.5.0 |
 
 ## Not planned
 
@@ -61,4 +62,5 @@ An issue that makes a good case can change that.
 3. `CHANGELOG.md` gets a section for the version, written from the
    `feat` and `fix` commits since the last tag.
 4. A tag `vX.Y.Z` is pushed. GoReleaser builds, signs and publishes the
-   release, and the OpenTofu registry picks it up.
+   release, and the OpenTofu registry picks it up. The details are in
+   [RELEASING.md](RELEASING.md).
