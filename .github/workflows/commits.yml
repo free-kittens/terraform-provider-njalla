@@ -1,6 +1,7 @@
-# Checks that the pull request title and every commit in it follow
-# Conventional Commits. See CONTRIBUTING.md.
-name: conventional-commits
+# Checks every pull request: the title and each commit follow Conventional
+# Commits, and no commit carries a work (IKEA) email address. See
+# CONTRIBUTING.md.
+name: commits
 
 on:
   pull_request:
@@ -16,28 +17,36 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Check title and commits
+      - name: Check title, messages and identities
         env:
           TITLE: ${{ github.event.pull_request.title }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           pattern='^(feat|fix|docs|test|ci|build|refactor|perf|style|chore|revert)(\([a-z0-9._/-]+\))?!?: .+'
+          blocked='@([a-z0-9.-]+\.)?ikea\.com$'
           bad=0
           if ! printf '%s\n' "$TITLE" | grep -Eq "$pattern"; then
             echo "::error::PR title is not a Conventional Commit: $TITLE"
             bad=1
           fi
-          while IFS= read -r line; do
-            sha=${line%% *}; subject=${line#* }
+          while IFS=$'\t' read -r sha author committer subject; do
+            for email in "$author" "$committer"; do
+              if printf '%s\n' "$email" | grep -Eiq "$blocked"; then
+                echo "::error::Commit $sha has a work email address. Re-author it with the free-kittens identity."
+                bad=1
+                break
+              fi
+            done
             case "$subject" in "Merge "*) continue ;; esac
             if ! printf '%s\n' "$subject" | grep -Eq "$pattern"; then
               echo "::error::Commit $sha is not a Conventional Commit: $subject"
               bad=1
             fi
-          done < <(git log --format='%h %s' "$BASE..$HEAD")
+          done < <(git log --format=$'%h\t%ae\t%ce\t%s' "$BASE..$HEAD")
           if [ "$bad" = 1 ]; then
-            echo "Use <type>(<scope>): <summary>, for example 'feat: add njalla_domain data source'. See CONTRIBUTING.md."
+            echo "Messages: <type>(<scope>): <summary>, for example 'feat: add a data source'."
+            echo "Identity: git rebase $BASE --exec 'git commit --amend --no-edit --reset-author', then force-push."
             exit 1
           fi
           echo "All good."
