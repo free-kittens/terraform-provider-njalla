@@ -107,7 +107,24 @@ type Error struct {
 	Message string `json:"message"`
 }
 
-func (e *Error) Error() string { return fmt.Sprintf("njalla API error %d: %s", e.Code, e.Message) }
+func (e *Error) Error() string {
+	if e.Code == 0 {
+		return "njalla API error: " + e.Message
+	}
+	return fmt.Sprintf("njalla API error %d: %s", e.Code, e.Message)
+}
+
+// UnmarshalJSON also takes an error that is a plain string, without a
+// code, which Njalla sometimes sends: it did after a slow edit-domain.
+func (e *Error) UnmarshalJSON(b []byte) error {
+	var msg string
+	if json.Unmarshal(b, &msg) == nil {
+		*e = Error{Message: msg}
+		return nil
+	}
+	type plain Error
+	return json.Unmarshal(b, (*plain)(e))
+}
 
 type rpcRequest struct {
 	JSONRPC string `json:"jsonrpc"`

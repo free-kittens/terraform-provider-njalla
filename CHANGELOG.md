@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- When Njalla sends an error as plain text instead of a code and message,
+  as it once did after a slow domain settings change, its text is shown.
+  Before, the error was "cannot unmarshal string into Go struct field".
 - Each release archive has an SBOM (`.sbom.json`) next to it, covered by
   the signed `SHA256SUMS`.
 - Moving from Sighery/njalla no longer fails at random for resources with
