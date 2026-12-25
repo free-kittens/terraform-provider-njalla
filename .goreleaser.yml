@@ -34,6 +34,11 @@ checksum:
   name_template: "{{ .ProjectName }}_{{ .Version }}_SHA256SUMS"
   algorithm: sha256
 
+# An SPDX SBOM per archive, uploaded with the release. The signed SHA256SUMS
+# file covers them too.
+sboms:
+  - artifacts: archive
+
 signs:
   - artifacts: checksum
     args:
