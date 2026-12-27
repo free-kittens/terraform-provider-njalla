@@ -149,6 +149,10 @@ export NJALLA_TEST_DOMAIN=...
 make testacc                      # or testacc-terraform
 ```
 
+The server tests order real servers, which Njalla bills for, so they are
+skipped unless `NJALLA_TEST_SERVERS=1` is set too. The token then also needs
+the server methods.
+
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org)
 and releases use [Semantic Versioning](https://semver.org). See
 [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -19,7 +19,8 @@ test-terraform:
 test-all: test-tofu test-terraform
 
 # Tests against the real API. Needs NJALLA_API_TOKEN and NJALLA_TEST_DOMAIN,
-# and creates and deletes records in that domain.
+# and creates and deletes records in that domain. With NJALLA_TEST_SERVERS=1
+# it also orders real servers, which Njalla bills for.
 testacc:
 	@test -n "$$NJALLA_API_TOKEN" -a -n "$$NJALLA_TEST_DOMAIN" || (echo "Set NJALLA_API_TOKEN and NJALLA_TEST_DOMAIN" && exit 1)
 	TF_ACC=1 TF_ACC_TERRAFORM_PATH=$(TOFU) TF_ACC_PROVIDER_HOST=registry.opentofu.org go test ./internal/provider/ -count=1 -v -timeout 30m
