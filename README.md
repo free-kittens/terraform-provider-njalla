@@ -17,6 +17,8 @@
    [0;34m────════[0m[0;35m▓▒░[0m   [1;37mopentofu + terraform[0m   [1;35m┼[0m   [1;37mfree-kittens/njalla[0m   [0;35m░▒▓[0m[0;34m════────[0m
 ```
 
+[![release](https://img.shields.io/github/v/release/free-kittens/terraform-provider-njalla?style=flat-square&color=ab7df8)](https://github.com/free-kittens/terraform-provider-njalla/releases/latest) [![opentofu registry](https://img.shields.io/badge/opentofu_registry-free--kittens%2Fnjalla-4493f8?style=flat-square)](https://search.opentofu.org/provider/free-kittens/njalla/latest) [![test](https://img.shields.io/github/actions/workflow/status/free-kittens/terraform-provider-njalla/test.yml?branch=main&style=flat-square&label=test)](https://github.com/free-kittens/terraform-provider-njalla/actions/workflows/test.yml) [![license](https://img.shields.io/github/license/free-kittens/terraform-provider-njalla?style=flat-square&color=4493f8)](LICENSE)
+
 # Njalla provider for OpenTofu
 
 Manage DNS records at [Njalla](https://njal.la) with [OpenTofu](https://opentofu.org).
