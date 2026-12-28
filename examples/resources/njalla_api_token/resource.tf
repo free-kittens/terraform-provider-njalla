@@ -1,0 +1,16 @@
+# A token for ACME DNS challenges, such as certbot or lego: it may only add,
+# remove and list TXT records under _acme-challenge on one domain, and only
+# from the machine that renews the certificates.
+resource "njalla_api_token" "acme" {
+  comment          = "acme for example.com"
+  from             = ["203.0.113.7"]
+  allowed_domains  = ["example.com"]
+  allowed_methods  = ["add-record", "remove-record", "list-records"]
+  allowed_prefixes = ["_acme-challenge"]
+  allowed_types    = ["TXT"]
+}
+
+output "acme_token" {
+  value     = njalla_api_token.acme.key
+  sensitive = true
+}

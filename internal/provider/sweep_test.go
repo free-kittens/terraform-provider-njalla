@@ -26,6 +26,10 @@ func init() {
 		Name: "njalla_record",
 		F:    sweepRecords,
 	})
+	resource.AddTestSweepers("njalla_api_token", &resource.Sweeper{
+		Name: "njalla_api_token",
+		F:    sweepTokens,
+	})
 	resource.AddTestSweepers("njalla_vpn", &resource.Sweeper{
 		Name: "njalla_vpn",
 		F:    sweepVPNs,
@@ -135,6 +139,32 @@ func sweepVPNs(_ string) error {
 			return fmt.Errorf("removing VPN %s: %w", v.Name, err)
 		}
 		fmt.Printf("removed VPN %s\n", v.Name)
+	}
+	return nil
+}
+
+// sweepTokens removes API tokens the tests left behind: only those whose
+// comment starts with "tfacc-", using the token in NJALLA_TEST_API_TOKENS.
+// It never prints a key.
+func sweepTokens(_ string) error {
+	key := os.Getenv(envTokensToken)
+	if key == "" {
+		return nil
+	}
+	ctx := context.Background()
+	c := liveClient(key)
+	list, err := c.ListTokens(ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range list {
+		if !strings.HasPrefix(t.Comment, "tfacc-") {
+			continue
+		}
+		if err := c.RemoveToken(ctx, t.Key); err != nil && !njalla.IsNoSuchToken(err) {
+			return fmt.Errorf("removing token %s: %w", t.Comment, err)
+		}
+		fmt.Printf("removed token %s\n", t.Comment)
 	}
 	return nil
 }
