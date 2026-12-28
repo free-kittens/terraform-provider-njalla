@@ -27,6 +27,14 @@ func init() {
 		Name: "njalla_record",
 		F:    sweepRecords,
 	})
+	resource.AddTestSweepers("njalla_api_token", &resource.Sweeper{
+		Name: "njalla_api_token",
+		F:    sweepTokens,
+	})
+	resource.AddTestSweepers("njalla_vpn", &resource.Sweeper{
+		Name: "njalla_vpn",
+		F:    sweepVPNs,
+	})
 	resource.AddTestSweepers("njalla_glue_record", &resource.Sweeper{
 		Name: "njalla_glue_record",
 		F:    sweepGlue,
@@ -138,4 +146,59 @@ func TestIsTestRecord(t *testing.T) {
 			t.Errorf("isTestRecord(%+v) = %v, want %v", tt.r, got, tt.want)
 		}
 	}
+}
+
+// sweepVPNs removes VPNs the tests left behind: only names starting with
+// "tfacc-", and only with NJALLA_TEST_VPN=1, since only those runs buy VPNs.
+// Every other VPN in the account is left alone.
+func sweepVPNs(_ string) error {
+	if os.Getenv("NJALLA_TEST_VPN") != "1" {
+		return nil
+	}
+	token := os.Getenv(envToken)
+	if token == "" {
+		return fmt.Errorf("sweeping needs %s", envToken)
+	}
+	ctx := context.Background()
+	c := liveClient(token)
+	list, err := c.ListVPNs(ctx)
+	if err != nil {
+		return err
+	}
+	for _, v := range list {
+		if !strings.HasPrefix(v.Name, "tfacc-") {
+			continue
+		}
+		if err := c.RemoveVPN(ctx, v.ID); err != nil {
+			return fmt.Errorf("removing VPN %s: %w", v.Name, err)
+		}
+		fmt.Printf("removed VPN %s\n", v.Name)
+	}
+	return nil
+}
+
+// sweepTokens removes API tokens the tests left behind: only those whose
+// comment starts with "tfacc-", using the token in NJALLA_TEST_API_TOKENS.
+// It never prints a key.
+func sweepTokens(_ string) error {
+	key := os.Getenv(envTokensToken)
+	if key == "" {
+		return nil
+	}
+	ctx := context.Background()
+	c := liveClient(key)
+	list, err := c.ListTokens(ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range list {
+		if !strings.HasPrefix(t.Comment, "tfacc-") {
+			continue
+		}
+		if err := c.RemoveToken(ctx, t.Key); err != nil && !njalla.IsNoSuchToken(err) {
+			return fmt.Errorf("removing token %s: %w", t.Comment, err)
+		}
+		fmt.Printf("removed token %s\n", t.Comment)
+	}
+	return nil
 }

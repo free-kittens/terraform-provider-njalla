@@ -1,3 +1,24 @@
+```ansi
+
+         [0;35m╲  ╲  [0m[0;34m────════[0m[0;35m░▒▓[0m[0;34m████████████████████████████[0m[0;35m▓▒░[0m[0;34m════────[0m[0;35m  ╱  ╱[0m
+                  [0;34m╲ ╲[0m      [0;35m╲[0m         [1;35m=^.^=[0m         [0;35m╱[0m      [0;34m╱ ╱[0m
+
+                [1;37m██[0m  [1;37m██[0m           [1;37m████[0m           [1;37m██[0m
+               [1;37m███[0m[0;34m▒[0m[1;37m██[0m[0;34m▒▒[0m    [1;37m██[0m  [1;37m██[0m [0;34m▒[0m[1;37m██[0m[0;34m▒[0m [1;37m██[0m      [1;37m██[0m[0;34m▒▒[0m     [1;37m████[0m     [0;35m  ╱╲  [0m
+              [1;35m██████[0m[0;34m▒▒[0m    [1;35m██[0m[0;34m▒▒[0m[1;35m██[0m[0;34m▒▒[0m[1;35m██[0m[0;34m▒▒[0m[1;35m██[0m[0;34m▒▒[0m    [1;35m██[0m[0;34m▒▒[0m    [1;35m██[0m [0;34m▒[0m[1;35m██[0m[0;34m▒[0m    [0;35m ╱[0m[0;34m▒▒[0m[0;35m╲ [0m
+             [1;35m██[0m[0;34m▒[0m[1;35m███[0m[0;34m▒▒[0m    [1;35m██[0m[0;34m▒▒[0m[1;35m██████[0m[0;34m▒▒[0m[1;35m██[0m[0;34m▒▒[0m    [1;35m██[0m[0;34m▒▒[0m    [1;35m██[0m[0;34m▒▒[0m[1;35m██[0m[0;34m▒▒[0m    [0;35m │[0m[0;34m▒▒[0m[0;35m│ [0m
+            [0;35m██[0m[0;34m▒▒[0m[0;35m██[0m[0;34m▒▒[0m    [0;35m██[0m[0;34m▒▒[0m[0;35m██[0m[0;34m▒▒[0m[0;35m██[0m[0;34m▒▒[0m[0;35m██[0m[0;34m▒▒[0m    [0;35m██[0m[0;34m▒▒[0m    [0;35m██████[0m[0;34m▒▒[0m     [0;35m └┬┬┘ [0m
+           [0;35m██[0m[0;34m▒▒[0m[0;35m██[0m[0;34m▒▒[0m[0;35m██[0m  [0;35m██[0m[0;34m▒▒[0m[0;35m██[0m[0;34m▒▒[0m[0;35m██[0m[0;34m▒▒[0m[0;35m██[0m[0;34m▒▒[0m    [0;35m██████[0m  [0;35m██[0m[0;34m▒▒[0m[0;35m██[0m[0;34m▒▒[0m      [0;34m  ││  [0m
+           [1;35m▌[0m[0;34m▒▒[0m  [0;34m▒▒[0m [0;35m████[0m [0;34m▒▒[0m  [0;34m▒▒[0m  [1;35m▌[0m[0;34m▒[0m[0;35m██████[0m    [0;34m▒▒▒▒▒▒[0m[0;35m██[0m[0;34m▒▒[0m[0;35m██[0m[0;34m▒▒[0m       [0;34m  ││  [0m
+           [1;35m▘[0m        [0;34m▒▒▒▒[0m        [1;35m▌[0m  [0;34m▒▒▒▒▒▒[0m          [0;34m▒▒[0m [1;35m▌[0m[0;34m▒▒[0m        [0;34m▁▁▁▁▁▁[0m
+                                [1;35m▘[0m                     [1;35m▘[0m
+
+                  [0;34m╱ ╱[0m      [0;35m╱[0m         [1;35m=^.^=[0m         [0;35m╲[0m      [0;34m╲ ╲[0m
+   [0;34m────════[0m[0;35m▓▒░[0m   [1;37mopentofu + terraform[0m   [1;35m┼[0m   [1;37mfree-kittens/njalla[0m   [0;35m░▒▓[0m[0;34m════────[0m
+```
+
+[![release](https://img.shields.io/github/v/release/free-kittens/terraform-provider-njalla?style=flat-square&color=ab7df8)](https://github.com/free-kittens/terraform-provider-njalla/releases/latest) [![opentofu registry](https://img.shields.io/badge/opentofu_registry-free--kittens%2Fnjalla-4493f8?style=flat-square)](https://search.opentofu.org/provider/free-kittens/njalla/latest) [![test](https://img.shields.io/github/actions/workflow/status/free-kittens/terraform-provider-njalla/test.yml?branch=main&style=flat-square&label=test)](https://github.com/free-kittens/terraform-provider-njalla/actions/workflows/test.yml) [![license](https://img.shields.io/github/license/free-kittens/terraform-provider-njalla?style=flat-square&color=4493f8)](LICENSE)
+
 # Njalla provider for OpenTofu
 
 Manage DNS records at [Njalla](https://njal.la) with [OpenTofu](https://opentofu.org).
@@ -7,8 +28,8 @@ Built with the same care for privacy as Njalla: the provider talks only to
 Njalla, sends no telemetry and never logs your token or records. See
 [Privacy](#privacy).
 
-> **Status:** v0.3.0: DNS records, domains and Njalla's server catalog.
-> Servers, VPNs and API tokens follow in later releases: see the [roadmap](ROADMAP.md).
+> **Status:** v0.4.0: DNS records, domains, VPNs, API tokens and Njalla's
+> server catalog. Servers follow in v0.5.0: see the [roadmap](ROADMAP.md).
 
 ## Use
 

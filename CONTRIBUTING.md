@@ -89,6 +89,17 @@ If something depends on how the real API behaves and you've checked it with
 `make testacc` on a test domain, say so in the pull request. If you couldn't,
 say that too: the maintainer runs the real-API tests before each release.
 
+Tests that buy something only run against the real API when asked: the VPN
+test needs `NJALLA_TEST_VPN=1`, and buys one VPN per run. It only removes
+VPNs named `tfacc-...`, and fails if any other VPN in the account goes
+missing. CI never sets it.
+
+The API token tests need a token of their own in `NJALLA_TEST_API_TOKENS`,
+allowed only `add-token`, `edit-token`, `list-tokens` and `remove-token`, and
+use it instead of `NJALLA_API_TOKEN`. That token can read every token in the
+account, so never put it in CI. The tokens the tests make are limited to
+`192.0.2.1` and have a `tfacc-` comment, and only those are removed.
+
 ## Privacy rules
 
 Njalla's users care about privacy, and the provider must too. A pull request

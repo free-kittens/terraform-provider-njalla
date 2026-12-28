@@ -61,17 +61,21 @@ type Server struct {
 	*httptest.Server
 	Token string
 
-	mu      sync.Mutex
-	nextID  int
-	domains map[string][]njalla.Record
-	info    map[string]njalla.Domain
-	ns      map[string][]string
-	ds      map[string][]njalla.DNSSECRecord
-	glue    map[string][]njalla.Glue
-	fwd     map[string][]njalla.Forward
-	calls   map[string]int
-	servers map[string]*fakeServer
-	tasks   map[string]int // polls left before the task is done
+	mu         sync.Mutex
+	nextID     int
+	domains    map[string][]njalla.Record
+	info       map[string]njalla.Domain
+	ns         map[string][]string
+	ds         map[string][]njalla.DNSSECRecord
+	glue       map[string][]njalla.Glue
+	fwd        map[string][]njalla.Forward
+	vpns       map[string]*fakeVPN
+	tokens     map[string]*njalla.Token
+	tokenOrder []string
+	vpnOrder   []string
+	calls      map[string]int
+	servers    map[string]*fakeServer
+	tasks      map[string]int // polls left before the task is done
 
 	// TaskPolls is how many times check-task answers that a task is still
 	// running before it is done. Servers get their addresses when their
@@ -95,7 +99,7 @@ func NewDomain(name string) njalla.Domain {
 // NewServer starts a fake API that accepts token and owns the given domains.
 // It is closed when the test ends.
 func NewServer(t testing.TB, token string, domains ...string) *Server {
-	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, ns: map[string][]string{}, ds: map[string][]njalla.DNSSECRecord{}, glue: map[string][]njalla.Glue{}, fwd: map[string][]njalla.Forward{}, calls: map[string]int{}, servers: map[string]*fakeServer{}, tasks: map[string]int{}, TaskPolls: 1}
+	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, ns: map[string][]string{}, ds: map[string][]njalla.DNSSECRecord{}, glue: map[string][]njalla.Glue{}, fwd: map[string][]njalla.Forward{}, vpns: map[string]*fakeVPN{}, tokens: map[string]*njalla.Token{}, calls: map[string]int{}, servers: map[string]*fakeServer{}, tasks: map[string]int{}, TaskPolls: 1}
 	for _, d := range domains {
 		s.domains[d] = nil
 		s.info[d] = NewDomain(d)
@@ -216,6 +220,15 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch req.Method {
+	case "list-tokens", "add-token", "edit-token", "remove-token":
+		s.handleToken(w, req.ID, req.Method, req.Params)
+		return
+	case "list-vpns", "get-vpn", "add-vpn", "edit-vpn", "remove-vpn":
+		s.handleVPN(w, req.ID, req.Method, req.Params)
+		return
+	case "get-tlds":
+		writeResult(w, req.ID, TLDs)
+		return
 	case "list-server-types":
 		writeResult(w, req.ID, map[string]any{"types": ServerTypes})
 		return
@@ -540,6 +553,16 @@ func withDomain(addr, domain string) string {
 		return addr
 	}
 	return addr + "@" + domain
+}
+
+// TLDs is a sample of what get-tlds returned on 2026-12-28, keyed with a
+// leading dot as Njalla does. .ai was the one TLD with min_years.
+var TLDs = map[string]map[string]any{
+	".fyi":  {"price": 15, "max_years": 10, "dnssec": true},
+	".com":  {"price": 15, "max_years": 10, "dnssec": true},
+	".ai":   {"price": 75, "max_years": 10, "dnssec": true, "min_years": 2},
+	".news": {"price": 45, "max_years": 10, "dnssec": false},
+	".fi":   {"price": 30, "max_years": 5, "dnssec": true},
 }
 
 // ServerTypes and ServerImages are what Njalla listed on 2026-12-24.

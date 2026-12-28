@@ -103,9 +103,9 @@ func (p *njallaProvider) Configure(ctx context.Context, req provider.ConfigureRe
 }
 
 func (p *njallaProvider) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{NewRecordResource, NewDomainSettingsResource, NewDNSSECRecordResource, NewGlueRecordResource, NewEmailForwardResource, NewServerResource}
+	return []func() resource.Resource{NewRecordResource, NewDomainSettingsResource, NewDNSSECRecordResource, NewGlueRecordResource, NewEmailForwardResource, NewVPNResource, NewAPITokenResource, NewServerResource}
 }
 
 func (p *njallaProvider) DataSources(context.Context) []func() datasource.DataSource {
-	return []func() datasource.DataSource{NewRecordsDataSource, NewDomainDataSource, NewDomainsDataSource, NewServerTypesDataSource, NewServerImagesDataSource}
+	return []func() datasource.DataSource{NewRecordsDataSource, NewDomainDataSource, NewDomainsDataSource, NewServerTypesDataSource, NewServerImagesDataSource, NewTLDsDataSource}
 }
