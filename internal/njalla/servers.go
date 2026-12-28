@@ -65,6 +65,15 @@ type wireServer struct {
 	IPs         []flexString `json:"ips"`
 }
 
+// Removed reports whether the server was removed. Njalla support said on
+// 2026-12-28 that a removed server stays in the account, marked as
+// removed, and can be renewed until its paid time runs out. The exact
+// status text isn't documented, so any status starting with "remov"
+// counts.
+func (s Server) Removed() bool {
+	return strings.HasPrefix(strings.ToLower(s.Status), "remov")
+}
+
 // UnmarshalJSON accepts the id as a string or a number, and null for any
 // field.
 func (s *Server) UnmarshalJSON(b []byte) error {
@@ -124,10 +133,11 @@ func (c *Client) AddServer(ctx context.Context, s NewServer) (id, task string, e
 	return string(res.ID), string(res.Task), nil
 }
 
-// GetServer returns a server, or nil if it doesn't exist. A server that is
-// gone may be answered with 404 or, like get-domain, with 403; on a 403 the
-// server list decides, so that a token without access isn't taken for a
-// deleted server.
+// GetServer returns a server, or nil if it doesn't exist or was removed. A
+// server that is gone may be answered with 404 or, like get-domain, with
+// 403; on a 403 the server list decides, so that a token without access
+// isn't taken for a deleted server. A removed server is still listed, so it
+// counts as gone too.
 func (c *Client) GetServer(ctx context.Context, id string) (*Server, error) {
 	var s Server
 	err := c.Call(ctx, "get-server", map[string]string{"id": id}, &s)
@@ -135,6 +145,9 @@ func (c *Client) GetServer(ctx context.Context, id string) (*Server, error) {
 	case err == nil:
 		if s.ID == "" {
 			s.ID = id
+		}
+		if s.Removed() {
+			return nil, nil
 		}
 		return &s, nil
 	case IsNotFound(err):
@@ -147,7 +160,7 @@ func (c *Client) GetServer(ctx context.Context, id string) (*Server, error) {
 		return nil, err
 	}
 	for i := range list {
-		if list[i].ID == id {
+		if list[i].ID == id && !list[i].Removed() {
 			return nil, err
 		}
 	}
@@ -182,8 +195,9 @@ func (c *Client) ResetServer(ctx context.Context, id, os, sshKey, typ string) (s
 	return string(res.Task), err
 }
 
-// RemoveServer deletes a server and everything on it, and returns the task
-// doing it.
+// RemoveServer removes a server, and returns the task doing it. The server
+// stays in the account, marked as removed, until its paid time runs out,
+// and can be renewed in that time. Njalla doesn't refund the time left.
 func (c *Client) RemoveServer(ctx context.Context, id string) (string, error) {
 	var res taskResult
 	err := c.Call(ctx, "remove-server", map[string]string{"id": id}, &res)

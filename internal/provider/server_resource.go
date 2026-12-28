@@ -66,7 +66,8 @@ func (r *serverResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 	keep := []planmodifier.String{stringplanmodifier.UseStateForUnknown()}
 	resp.Schema = schema.Schema{
 		Description: "A virtual server at Njalla. **Servers cost money**: creating one pays for `months` " +
-			"from your Njalla wallet, and destroying one deletes it and everything on it, without a refund. " +
+			"from your Njalla wallet. Destroying one removes it without a refund: Njalla keeps it in your account, " +
+			"marked as removed, and it can be renewed in the Njalla panel until its paid time runs out. " +
 			"Changing `os` reinstalls the server, which also deletes everything on it.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -177,9 +178,11 @@ func (r *serverResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	if req.Plan.Raw.IsNull() {
 		var state serverModel
 		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-		resp.Diagnostics.AddWarning("Destroying a server deletes everything on it",
-			fmt.Sprintf("Applying this deletes server %s (%s) and everything on its disk. Njalla doesn't refund "+
-				"the time left.", state.Name.ValueString(), state.ID.ValueString()))
+		resp.Diagnostics.AddWarning("Destroying a server removes it",
+			fmt.Sprintf("Applying this removes server %s (%s). Njalla doesn't refund the time left, but keeps the "+
+				"server in your account, marked as removed, until it expires; it can be renewed in the Njalla "+
+				"panel until then. The provider turns autorenew off first, so a removed server isn't renewed.",
+				state.Name.ValueString(), state.ID.ValueString()))
 		return
 	}
 	var plan serverModel
@@ -400,6 +403,19 @@ func (r *serverResource) Delete(ctx context.Context, req resource.DeleteRequest,
 	var state serverModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+	// A removed server stays in the account until it expires. Turn
+	// autorenew off first, so Njalla doesn't renew a server that was
+	// destroyed. This is done even if the state says it is off already.
+	off := false
+	if err := r.client.EditServer(ctx, state.ID.ValueString(), njalla.ServerChanges{Autorenew: &off}); err != nil {
+		if njalla.IsNotFound(err) {
+			return
+		}
+		resp.Diagnostics.AddError("Turning autorenew off failed",
+			fmt.Sprintf("The server wasn't removed, so it isn't left removed with autorenew on. Turn autorenew off "+
+				"for server %s in the Njalla panel, or try again: %s", state.ID.ValueString(), err))
 		return
 	}
 	task, err := r.client.RemoveServer(ctx, state.ID.ValueString())

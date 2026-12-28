@@ -18,7 +18,12 @@ Creating a server orders it from Njalla and pays for `months` (1 by
 default) from your Njalla wallet, so the wallet needs enough credit. The
 plan warns before it does. The provider never renews a server: set
 `autorenew = true` and Njalla renews it from the wallet when it expires.
-Destroying a server deletes it without a refund for the time left.
+Destroying a server removes it, and Njalla doesn't refund the time left.
+Njalla keeps a removed server in your account, marked as removed, until its
+paid time runs out, and it can be renewed in the Njalla panel until then.
+The provider turns `autorenew` off before it removes a server, so Njalla
+doesn't renew one you destroyed. To the provider, a removed server is gone:
+a refresh drops it from the state, and the next plan orders a new one.
 
 `lifecycle { prevent_destroy = true }` stops a plan that would destroy it.
 

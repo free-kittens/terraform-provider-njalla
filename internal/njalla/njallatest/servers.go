@@ -127,7 +127,9 @@ func (s *Server) handleServer(w http.ResponseWriter, req request) {
 		f.task = s.newTask()
 		writeResult(w, req.ID, map[string]any{"task": f.task})
 	case "remove-server":
-		delete(s.servers, f.ID)
+		// Njalla keeps a removed server in the account, marked as removed,
+		// until its paid time runs out.
+		f.Status = "removed"
 		writeResult(w, req.ID, map[string]any{"task": s.newTask()})
 	default:
 		writeError(w, req.ID, 404, "Method not found")

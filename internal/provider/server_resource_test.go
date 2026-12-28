@@ -74,6 +74,27 @@ func (e *testEnv) serversGone(s *terraform.State) error {
 			return fmt.Errorf("server %s still exists", rs.Primary.ID)
 		}
 	}
+	// Njalla keeps a removed server in the account until it expires: it
+	// must not be left to renew itself. A token that can't list servers
+	// can't check that, so the live tests skip it then.
+	list, err := e.client.ListServers(context.Background())
+	if err != nil {
+		if e.Live {
+			return nil
+		}
+		return err
+	}
+	ours := map[string]bool{}
+	for _, rs := range s.RootModule().Resources {
+		if rs.Type == "njalla_server" {
+			ours[rs.Primary.ID] = true
+		}
+	}
+	for _, srv := range list {
+		if ours[srv.ID] && srv.Removed() && srv.Autorenew {
+			return fmt.Errorf("server %s was removed with autorenew on", srv.ID)
+		}
+	}
 	return nil
 }
 

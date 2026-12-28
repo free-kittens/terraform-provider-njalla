@@ -117,3 +117,23 @@ func TestGetServer_Forbidden(t *testing.T) {
 		})
 	}
 }
+
+// A removed server is still in the account, but GetServer treats it as gone.
+func TestGetServer_Removed(t *testing.T) {
+	ctx := context.Background()
+	c := njallatest.NewServer(t, "secret", "a.test").Client()
+	id, _, err := c.AddServer(ctx, njalla.NewServer{Name: "x", Type: "njalla1", OS: "debian13", Months: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.RemoveServer(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := c.GetServer(ctx, id); err != nil || s != nil {
+		t.Fatalf("GetServer = %+v, %v; want nil, nil", s, err)
+	}
+	list, err := c.ListServers(ctx)
+	if err != nil || len(list) != 1 || !list[0].Removed() {
+		t.Fatalf("ListServers = %+v, %v; want the server, removed", list, err)
+	}
+}
