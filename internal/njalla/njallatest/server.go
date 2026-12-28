@@ -186,6 +186,9 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	s.calls[req.Method]++
 
 	switch req.Method {
+	case "get-tlds":
+		writeResult(w, req.ID, TLDs)
+		return
 	case "list-server-types":
 		writeResult(w, req.ID, map[string]any{"types": ServerTypes})
 		return
@@ -510,6 +513,16 @@ func withDomain(addr, domain string) string {
 		return addr
 	}
 	return addr + "@" + domain
+}
+
+// TLDs is a sample of what get-tlds returned on 2026-12-28, keyed with a
+// leading dot as Njalla does. .ai was the one TLD with min_years.
+var TLDs = map[string]map[string]any{
+	".fyi":  {"price": 15, "max_years": 10, "dnssec": true},
+	".com":  {"price": 15, "max_years": 10, "dnssec": true},
+	".ai":   {"price": 75, "max_years": 10, "dnssec": true, "min_years": 2},
+	".news": {"price": 45, "max_years": 10, "dnssec": false},
+	".fi":   {"price": 30, "max_years": 5, "dnssec": true},
 }
 
 // ServerTypes and ServerImages are what Njalla listed on 2026-12-24.

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `njalla_tlds` data source: the TLDs you can register at Njalla, with the
+  yearly price in euros, the shortest and longest registration, and DNSSEC
+  support. TLDs Njalla only keeps for existing domains, such as `.nu`, aren't
+  listed.
+- Dependencies: `github.com/hashicorp/terraform-plugin-log` 0.11.0.
+
 ## 0.3.0 (2026-12-25)
 
 The server types and images Njalla offers, a fix for moving from
