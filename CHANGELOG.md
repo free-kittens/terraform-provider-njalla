@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `njalla_vpn` resource: a WireGuard VPN client. Creating one buys it from
+  your Njalla wallet, and the plan warns first. With `public_key` set, the
+  private key never leaves your device; without it, the sensitive
+  `wireguard_config` holds the key Njalla generated. The provider never
+  renews a VPN, and `autorenew` defaults to `false`.
 - `njalla_tlds` data source: the TLDs you can register at Njalla, with the
   yearly price in euros, the shortest and longest registration, and DNSSEC
   support. TLDs Njalla only keeps for existing domains, such as `.nu`, aren't

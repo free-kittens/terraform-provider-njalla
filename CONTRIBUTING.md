@@ -89,6 +89,11 @@ If something depends on how the real API behaves and you've checked it with
 `make testacc` on a test domain, say so in the pull request. If you couldn't,
 say that too: the maintainer runs the real-API tests before each release.
 
+Tests that buy something only run against the real API when asked: the VPN
+test needs `NJALLA_TEST_VPN=1`, and buys one VPN per run. It only removes
+VPNs named `tfacc-...`, and fails if any other VPN in the account goes
+missing. CI never sets it.
+
 ## Privacy rules
 
 Njalla's users care about privacy, and the provider must too. A pull request
