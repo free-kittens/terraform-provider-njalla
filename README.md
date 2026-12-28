@@ -17,12 +17,16 @@
    [0;34m────════[0m[0;35m▓▒░[0m   [1;37mopentofu + terraform[0m   [1;35m┼[0m   [1;37mfree-kittens/njalla[0m   [0;35m░▒▓[0m[0;34m════────[0m
 ```
 
-[![release](https://img.shields.io/github/v/release/free-kittens/terraform-provider-njalla?style=flat-square&color=ab7df8)](https://github.com/free-kittens/terraform-provider-njalla/releases/latest) [![opentofu registry](https://img.shields.io/badge/opentofu_registry-free--kittens%2Fnjalla-4493f8?style=flat-square)](https://search.opentofu.org/provider/free-kittens/njalla/latest) [![test](https://img.shields.io/github/actions/workflow/status/free-kittens/terraform-provider-njalla/test.yml?branch=main&style=flat-square&label=test)](https://github.com/free-kittens/terraform-provider-njalla/actions/workflows/test.yml) [![license](https://img.shields.io/github/license/free-kittens/terraform-provider-njalla?style=flat-square&color=4493f8)](LICENSE)
+[![release](https://img.shields.io/github/v/release/free-kittens/terraform-provider-njalla?style=flat-square&color=ab7df8)](https://github.com/free-kittens/terraform-provider-njalla/releases/latest) [![opentofu registry](https://img.shields.io/badge/opentofu_registry-free--kittens%2Fnjalla-4493f8?style=flat-square)](https://search.opentofu.org/provider/free-kittens/njalla/latest) [![terraform registry](https://img.shields.io/badge/terraform_registry-free--kittens%2Fnjalla-ab7df8?style=flat-square)](https://registry.terraform.io/providers/free-kittens/njalla/latest) [![test](https://img.shields.io/github/actions/workflow/status/free-kittens/terraform-provider-njalla/test.yml?branch=main&style=flat-square&label=test)](https://github.com/free-kittens/terraform-provider-njalla/actions/workflows/test.yml) [![license](https://img.shields.io/github/license/free-kittens/terraform-provider-njalla?style=flat-square&color=4493f8)](LICENSE)
 
 # Njalla provider for OpenTofu
 
 Manage DNS records at [Njalla](https://njal.la) with [OpenTofu](https://opentofu.org).
-It also works with Terraform: every change is tested with both.
+It also works with Terraform: every change is tested with both, and it is
+on both the [OpenTofu](https://search.opentofu.org/provider/free-kittens/njalla/latest)
+and the [Terraform](https://registry.terraform.io/providers/free-kittens/njalla/latest)
+registry, as `free-kittens/njalla`. On the Terraform registry it starts at
+v0.4.1: v0.3.0 and v0.4.0 are only on the OpenTofu registry.
 
 Built with the same care for privacy as Njalla: the provider talks only to
 Njalla, sends no telemetry and never logs your token or records. See
@@ -56,8 +60,8 @@ resource "njalla_record" "mx" {
 
 ```sh
 export NJALLA_API_TOKEN=...
-tofu init
-tofu plan
+tofu init      # or: terraform init
+tofu plan      # or: terraform plan
 ```
 
 Create the token in the Njalla panel's settings. A token can be limited to
