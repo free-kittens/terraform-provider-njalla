@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 (2026-12-28)
+
+The first release for the Terraform registry with VPNs and API tokens. The
+provider itself is the same as in 0.4.0.
 
 - Releases can be published on the Terraform registry: `SHA256SUMS` now
   lists only the zips and the manifest, which is what the registries
