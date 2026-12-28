@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Releases can be published on the Terraform registry: `SHA256SUMS` now
+  lists only the zips and the manifest, which is what the registries
+  download. The Terraform registry refused v0.3.0 and v0.4.0 because their
+  `SHA256SUMS` also listed the SBOMs. Each SBOM now has its own signature
+  file instead.
+
 ## 0.4.0 (2026-12-28)
 
 VPNs, API tokens and the TLD list. Tested against the real Njalla API with

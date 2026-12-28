@@ -24,23 +24,40 @@ builds:
     binary: "{{ .ProjectName }}_v{{ .Version }}"
 
 archives:
-  - formats: [zip]
+  - id: registry
+    formats: [zip]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
 
+# SHA256SUMS covers only what the registries download: the zips and the
+# manifest. The Terraform registry refuses a release whose SHA256SUMS lists
+# files it isn't sent, as v0.3.0 and v0.4.0 did with the SBOMs.
 checksum:
+  ids: [registry]
   extra_files:
     - glob: terraform-registry-manifest.json
       name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"
   name_template: "{{ .ProjectName }}_{{ .Version }}_SHA256SUMS"
   algorithm: sha256
 
-# An SPDX SBOM per archive, uploaded with the release. The signed SHA256SUMS
-# file covers them too.
+# An SPDX SBOM per archive, uploaded with the release, each with its own
+# detached signature.
 sboms:
-  - artifacts: archive
+  - id: sbom
+    artifacts: archive
 
 signs:
-  - artifacts: checksum
+  - id: checksum
+    artifacts: checksum
+    args:
+      - "--batch"
+      - "--local-user"
+      - "{{ .Env.GPG_FINGERPRINT }}"
+      - "--output"
+      - "${signature}"
+      - "--detach-sign"
+      - "${artifact}"
+  - id: sbom
+    artifacts: sbom
     args:
       - "--batch"
       - "--local-user"
