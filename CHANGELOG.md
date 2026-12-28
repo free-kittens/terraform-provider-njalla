@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `njalla_api_token` resource: API tokens limited by address, domain,
+  server, method, record prefix and record type, for example for ACME DNS
+  challenges. Njalla drops limits it can't use without an error, which can
+  leave a token with no limit at all, so the provider checks what was stored
+  and removes or restores a token that would be less limited than planned.
+  The key is sensitive, and import takes the token's comment.
 - `njalla_vpn` resource: a WireGuard VPN client. Creating one buys it from
   your Njalla wallet, and the plan warns first. With `public_key` set, the
   private key never leaves your device; without it, the sensitive

@@ -55,17 +55,19 @@ type Server struct {
 	*httptest.Server
 	Token string
 
-	mu       sync.Mutex
-	nextID   int
-	domains  map[string][]njalla.Record
-	info     map[string]njalla.Domain
-	ns       map[string][]string
-	ds       map[string][]njalla.DNSSECRecord
-	glue     map[string][]njalla.Glue
-	fwd      map[string][]njalla.Forward
-	vpns     map[string]*fakeVPN
-	vpnOrder []string
-	calls    map[string]int
+	mu         sync.Mutex
+	nextID     int
+	domains    map[string][]njalla.Record
+	info       map[string]njalla.Domain
+	ns         map[string][]string
+	ds         map[string][]njalla.DNSSECRecord
+	glue       map[string][]njalla.Glue
+	fwd        map[string][]njalla.Forward
+	vpns       map[string]*fakeVPN
+	tokens     map[string]*njalla.Token
+	tokenOrder []string
+	vpnOrder   []string
+	calls      map[string]int
 }
 
 // NewDomain is what get-domain returns for a domain the fake was started
@@ -84,7 +86,7 @@ func NewDomain(name string) njalla.Domain {
 // NewServer starts a fake API that accepts token and owns the given domains.
 // It is closed when the test ends.
 func NewServer(t testing.TB, token string, domains ...string) *Server {
-	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, ns: map[string][]string{}, ds: map[string][]njalla.DNSSECRecord{}, glue: map[string][]njalla.Glue{}, fwd: map[string][]njalla.Forward{}, vpns: map[string]*fakeVPN{}, calls: map[string]int{}}
+	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, ns: map[string][]string{}, ds: map[string][]njalla.DNSSECRecord{}, glue: map[string][]njalla.Glue{}, fwd: map[string][]njalla.Forward{}, vpns: map[string]*fakeVPN{}, tokens: map[string]*njalla.Token{}, calls: map[string]int{}}
 	for _, d := range domains {
 		s.domains[d] = nil
 		s.info[d] = NewDomain(d)
@@ -188,6 +190,9 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	s.calls[req.Method]++
 
 	switch req.Method {
+	case "list-tokens", "add-token", "edit-token", "remove-token":
+		s.handleToken(w, req.ID, req.Method, req.Params)
+		return
 	case "list-vpns", "get-vpn", "add-vpn", "edit-vpn", "remove-vpn":
 		s.handleVPN(w, req.ID, req.Method, req.Params)
 		return
