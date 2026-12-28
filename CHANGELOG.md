@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-28)
+
+VPNs, API tokens and the TLD list. Tested against the real Njalla API with
+OpenTofu and Terraform. The `njalla_server` resource moves to v0.5.0.
 
 - `njalla_api_token` resource: API tokens limited by address, domain,
   server, method, record prefix and record type, for example for ACME DNS
