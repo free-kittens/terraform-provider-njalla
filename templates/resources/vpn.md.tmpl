@@ -1,0 +1,46 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+~> **Creating a VPN costs money.** Every create buys a new VPN from your
+Njalla wallet, and the plan warns before it does. Changing `name`,
+`autorenew` or `public_key` edits the VPN in place and buys nothing.
+
+## Example
+
+{{ tffile "examples/resources/njalla_vpn/resource.tf" }}
+
+## Keys
+
+Set `public_key`. Then your private key never leaves your device, and the
+`wireguard_config` Njalla returns has a placeholder in its `PrivateKey`
+line for you to fill in.
+
+Without `public_key`, Njalla generates the key pair, and `wireguard_config`
+holds the private key. It is marked sensitive, so plans and outputs hide it,
+but it is stored in the state like every attribute. Keep that state private.
+
+Removing `public_key` later has Njalla generate new keys, so clients using
+the old configuration stop working.
+
+## Renewing
+
+The provider never renews a VPN. Set `autorenew = true` to have Njalla renew
+it from your wallet, or renew it in the Njalla panel. `autorenew` defaults
+to `false`.
+
+## Import
+
+The id is on the VPN's page in the Njalla panel.
+
+{{ tffile "examples/resources/njalla_vpn/import.tf" }}
+
+Or on the command line: `tofu import njalla_vpn.laptop <id>`.
+
+{{ .SchemaMarkdown | trimspace }}
