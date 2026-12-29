@@ -94,7 +94,7 @@ by one instead. It refused v0.3.0 and v0.4.0, from before that change.
 
    ```shell
    git switch main && git pull --ff-only
-   git tag -a v0.1.0 -m "v0.1.0"
+   git tag -s v0.1.0 -m "v0.1.0"
    git push origin v0.1.0
    ```
 
@@ -114,3 +114,66 @@ by one instead. It refused v0.3.0 and v0.4.0, from before that change.
    Terraform calls it "self-signed", which is normal for a community
    provider. The Terraform registry also shows any version it refused, with
    the reason, under Registry → Public Namespaces in HCP Terraform.
+
+## Recovery
+
+Engineering baseline BL-10. Everything about the provider's code is in Git
+and on GitHub. What isn't, and what happens when it's lost:
+
+| What | Where it lives | Backup | If it's lost |
+|---|---|---|---|
+| Release signing key `F19789C379D44BAB` and its passphrase | The maintainer's keyring, and the `release` environment's secrets (which can't be read back) | Encrypted, outside GitHub and off the maintainer's laptop | Releases still work from the environment's copy. Restore the backup before the key needs extending. With no backup either, see [A new signing key](#a-new-signing-key) |
+| The key's revocation certificate | The maintainer's keyring (`~/.gnupg/openpgp-revocs.d/`) | With the key's backup | Without it, a leaked key can only be revoked with the key itself |
+| Tag signing key (SSH) | The maintainer's machine | None needed | A new key, added to GitHub as a signing key |
+| `NJALLA_API_TOKEN` (`acceptance` environment), the test tokens | Njalla, the environment, files outside the repo | None needed | New tokens in Njalla with the same limits (CONTRIBUTING.md) |
+| `BLOCKED_EMAIL_PATTERN` (repository secret) | GitHub | The maintainer knows it | `gh secret set BLOCKED_EMAIL_PATTERN` again |
+| Repository settings: rulesets `main` and `release tags`, environments `release` and `acceptance` | GitHub | This file | Steps 2 and 3 above. `main` takes pull requests only, squash merges, no bypass, and requires `build`, `docs`, `OpenTofu 1.13.*`, `OpenTofu 1.12.*`, `Terraform 1.17.*`, `check`, `trufflehog` and `licenses` |
+| Registry listings | The OpenTofu registry's repository, HCP Terraform | Their own | Steps 4 and 5 above |
+
+The signing key expires on **2028-12-21**. Extend it before then: the
+fingerprint stays the same, so nothing changes in the registries. Then set
+`GPG_PRIVATE_KEY` in the `release` environment again, and replace the backup.
+
+### Testing the backup
+
+Once a year, and after replacing the backup, check that it restores and
+signs. Use a throwaway GnuPG home, so the real keyring isn't touched:
+
+```shell
+export GNUPGHOME="$(mktemp -d)"
+gpg --import /path/to/the/backup.asc        # asks for the passphrase
+echo test > "$GNUPGHOME/test"
+gpg --local-user F19789C379D44BAB --detach-sign "$GNUPGHOME/test"
+gpg --verify "$GNUPGHOME/test.sig" "$GNUPGHOME/test"
+gpgconf --kill gpg-agent && rm -rf "$GNUPGHOME" && unset GNUPGHOME
+```
+
+`Good signature from "terraform-provider-njalla releases ..."` means the
+backup works. Write the date here.
+
+Last successful test: **not yet done**.
+
+### A new signing key
+
+When the key is lost with no backup, or has leaked:
+
+1. Make a new key as in step 1, and back it up and its revocation
+   certificate as above.
+2. Add its public key to both registries, before the next release: a new
+   **Submit new Provider Signing Key** issue in opentofu/registry, and GPG
+   Keys in the HCP Terraform namespace's settings. Keep the old public key
+   listed, so releases it signed can still be checked, unless it leaked.
+3. Set `GPG_PRIVATE_KEY` and `GPG_PASSPHRASE` in the `release` environment.
+4. If the old key leaked, revoke it with its revocation certificate, remove
+   it from both registries, and say in the changelog and a security
+   advisory which releases it signed.
+5. Update the key id in this file.
+
+### From a new machine
+
+1. Install Go, OpenTofu, Terraform, `gh` and GnuPG.
+2. Clone the repository, and set the repo-local Git identity and an SSH
+   signing key for tags.
+3. Import the signing key's backup, if this machine will extend the key.
+4. Check: `make test-all` passes, and `gpg --list-secret-keys F19789C379D44BAB`
+   shows the key.
