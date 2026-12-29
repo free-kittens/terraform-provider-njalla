@@ -14,8 +14,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -28,15 +31,20 @@ jobs:
       - name: GoReleaser config is valid
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          version: "~> v2"
+          # An exact version, not "~> v2": Dependabot doesn't update it, so
+          # change it by hand in test.yml and release.yml together.
+          version: v2.20.7
           args: check
 
   docs:
     # docs/ is generated from the schema, templates/ and examples/. This
     # fails if someone edited docs/ by hand or forgot to run `make docs`.
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -46,7 +54,7 @@ jobs:
           tofu_wrapper: false
       - name: Examples are formatted
         run: tofu fmt -check -recursive -diff examples
-      - name: Generate docs
+      - name: Generate and validate docs
         run: ./scripts/docs.sh
       - name: Docs match
         run: |
@@ -56,13 +64,12 @@ jobs:
             echo "::error::docs/ is out of date. Run 'make docs' and commit the result."
             exit 1
           fi
-      - name: Docs layout
-        run: go tool tfplugindocs validate --provider-name njalla
 
   opentofu:
     name: OpenTofu ${{ matrix.version }}
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -70,6 +77,8 @@ jobs:
         version: ["1.13.*", "1.12.*"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -87,12 +96,15 @@ jobs:
     name: Terraform ${{ matrix.version }}
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         version: ["1.17.*"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
