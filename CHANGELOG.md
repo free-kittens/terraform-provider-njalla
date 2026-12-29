@@ -1,24 +1,38 @@
 # Changelog
 
-## 0.4.2 (2026-12-29)
+What users of the provider will notice, release by release. The format is
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html): until 1.0.0, a
+breaking change bumps the minor version.
+
+## [Unreleased]
+
+## [0.4.2] - 2026-12-29
 
 A security release: the provider itself is the same as in 0.4.1, built with
 a supported Go and newer `golang.org/x` modules.
 
-- Security: releases are built with Go 1.27.5 (`toolchain` in `go.mod`)
-  instead of Go 1.25.8, which no longer gets security fixes. `govulncheck`
-  found 44 standard library vulnerabilities reachable from the v0.4.1
-  binary; with Go 1.27.5 there are none.
-- Security: `golang.org/x/net` 0.65.0 (from 0.58.0), fixing vulnerabilities
-  the provider's code reaches, and newer `golang.org/x/crypto`, `sys`,
-  `text`, `sync`, `mod` and `tools`.
+### Changed
+
 - Building from source needs Go 1.26 or newer (was 1.25), because
   `golang.org/x/net` 0.65.0 needs it.
 
-## 0.4.1 (2026-12-28)
+### Security
+
+- Releases are built with Go 1.27.5 (`toolchain` in `go.mod`)
+  instead of Go 1.25.8, which no longer gets security fixes. `govulncheck`
+  found 44 standard library vulnerabilities reachable from the v0.4.1
+  binary; with Go 1.27.5 there are none.
+- `golang.org/x/net` 0.65.0 (from 0.58.0), fixing vulnerabilities
+  the provider's code reaches, and newer `golang.org/x/crypto`, `sys`,
+  `text`, `sync`, `mod` and `tools`.
+
+## [0.4.1] - 2026-12-28
 
 The first release for the Terraform registry with VPNs and API tokens. The
 provider itself is the same as in 0.4.0.
+
+### Fixed
 
 - Releases can be published on the Terraform registry: `SHA256SUMS` now
   lists only the zips and the manifest, which is what the registries
@@ -26,10 +40,12 @@ provider itself is the same as in 0.4.0.
   `SHA256SUMS` also listed the SBOMs. Each SBOM now has its own signature
   file instead.
 
-## 0.4.0 (2026-12-28)
+## [0.4.0] - 2026-12-28
 
 VPNs, API tokens and the TLD list. Tested against the real Njalla API with
 OpenTofu and Terraform. The `njalla_server` resource moves to v0.5.0.
+
+### Added
 
 - `njalla_api_token` resource: API tokens limited by address, domain,
   server, method, record prefix and record type, for example for ACME DNS
@@ -46,32 +62,45 @@ OpenTofu and Terraform. The `njalla_server` resource moves to v0.5.0.
   yearly price in euros, the shortest and longest registration, and DNSSEC
   support. TLDs Njalla only keeps for existing domains, such as `.nu`, aren't
   listed.
+
+### Changed
+
 - Dependencies: `github.com/hashicorp/terraform-plugin-log` 0.11.0.
 
-## 0.3.0 (2026-12-25)
+## [0.3.0] - 2026-12-25
 
 The server types and images Njalla offers, a fix for moving from
 Sighery/njalla, and Njalla's error text where it was lost. The
 `njalla_server` resource moves to v0.4.0.
 
+### Added
+
+- Each release archive has an SBOM (`.sbom.json`) next to it, covered by
+  the signed `SHA256SUMS`.
+- `njalla_server_types` and `njalla_server_images` data sources: the server
+  types and operating system images Njalla offers. Njalla lists names only,
+  without sizes or prices.
+
+### Changed
+
+- Dependencies: `golang.org/x/crypto` 0.52.0, `google.golang.org/grpc` 1.83.2.
+
+### Fixed
+
 - When Njalla sends an error as plain text instead of a code and message,
   as it once did after a slow domain settings change, its text is shown.
   Before, the error was "cannot unmarshal string into Go struct field".
-- Each release archive has an SBOM (`.sbom.json`) next to it, covered by
-  the signed `SHA256SUMS`.
 - Moving from Sighery/njalla no longer fails at random for resources with
   several instances (`count` or `for_each`). OpenTofu can pass the later
   instances under this provider's address once the first has moved, and the
   move now accepts that. The plan failed with "Unable to Move Resource State".
-- `njalla_server_types` and `njalla_server_images` data sources: the server
-  types and operating system images Njalla offers. Njalla lists names only,
-  without sizes or prices.
-- Dependencies: `golang.org/x/crypto` 0.52.0, `google.golang.org/grpc` 1.83.2.
 
-## 0.2.0 (2026-12-23)
+## [0.2.0] - 2026-12-23
 
 Domains: settings, DNSSEC records, glue records and email forwards. Tested
 against the real Njalla API with OpenTofu and Terraform.
+
+### Added
 
 - `njalla_domain` data source: a domain's status, expiry, autorenew, lock,
   mail forwarding and DNSSEC settings. Settings Njalla leaves out for a
@@ -96,13 +125,18 @@ against the real Njalla API with OpenTofu and Terraform.
   forward fails instead of silently replacing it, and turning mail
   forwarding off, which deletes the forwards, plans them again instead of
   failing the refresh.
+
+### Changed
+
 - `edit-domain` calls may take up to 3 minutes, since a name server change
   waits for the registry. Other calls keep their 60-second limit.
 
-## 0.1.0 (2026-12-22)
+## [0.1.0] - 2026-12-22
 
 First release: DNS records. Tested against the real Njalla API with
 OpenTofu and Terraform.
+
+### Added
 
 - `njalla_record` resource for A, AAAA, ANAME, CAA, CNAME, DS, Dynamic,
   HTTPS, MX, NAPTR, NS, PTR, SRV, SSHFP, SVCB, TLSA and TXT records.
@@ -127,3 +161,11 @@ OpenTofu and Terraform.
 - Njalla's API can be used over Tor: set `endpoint` to its onion service and
   `HTTPS_PROXY` to Tor's SOCKS port. With an onion endpoint and no proxy,
   the provider refuses to start instead of looking the name up in DNS.
+
+[Unreleased]: https://github.com/free-kittens/terraform-provider-njalla/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/free-kittens/terraform-provider-njalla/compare/v0.4.1...v0.4.2
+[0.4.1]: https://github.com/free-kittens/terraform-provider-njalla/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/free-kittens/terraform-provider-njalla/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/free-kittens/terraform-provider-njalla/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/free-kittens/terraform-provider-njalla/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/free-kittens/terraform-provider-njalla/releases/tag/v0.1.0

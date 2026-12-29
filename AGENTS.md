@@ -45,8 +45,9 @@ details; this file is what a newcomer would get wrong without them.
 - Check that a new test can fail: break the code it guards, run it, and put
   the code back from a copy, not with `git checkout`, which also throws
   away uncommitted work.
-- Anything a user would notice goes under `## Unreleased` in
-  `CHANGELOG.md`.
+- Anything a user would notice goes under `## [Unreleased]` in
+  `CHANGELOG.md`, in the right Keep a Changelog group: Added, Changed,
+  Deprecated, Removed, Fixed or Security.
 - Pull request descriptions say what was tested against the fake and the
   real API, and what wasn't.
 - GitHub Actions are pinned to a full commit SHA with the version as a

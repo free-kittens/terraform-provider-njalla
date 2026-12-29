@@ -87,9 +87,11 @@ by one instead. It refused v0.3.0 and v0.4.0, from before that change.
 1. Close the milestone's issues.
 2. Run the real-API tests with both tools (`make testacc` and
    `make testacc-terraform`, see [CONTRIBUTING.md](CONTRIBUTING.md)).
-3. In a pull request, rename `## Unreleased` in `CHANGELOG.md` to the version,
-   for example `## 0.1.0 (2026-12-23)`. That section becomes the release
-   notes; the workflow stops if there isn't one.
+3. In a pull request, rename `## [Unreleased]` in `CHANGELOG.md` to the
+   version and date, for example `## [0.1.0] - 2026-12-23`, and put a new,
+   empty `## [Unreleased]` above it. At the bottom, point `[Unreleased]` at
+   the new tag and add a compare link for the version. That section becomes
+   the release notes; the workflow stops if there isn't one.
 4. After it is merged, tag `main` and push the tag:
 
    ```shell
