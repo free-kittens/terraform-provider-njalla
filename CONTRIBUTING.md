@@ -109,6 +109,8 @@ that breaks one of these won't be merged:
   analytics, crash reporting or update checks, and no dependency that adds
   them. When you add a dependency, check what it pulls into the provider
   binary: `go list -deps .`
+- **Only dependencies with an allowed license.** CI's `licenses` check lists
+  them: permissive licenses and MPL-2.0.
 - **Never log secrets or user data.** Not the token, not domain names, not
   record contents, not even at debug level. Error messages may name the API
   method that failed, but should only include user data when the user needs it

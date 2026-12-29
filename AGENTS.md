@@ -98,6 +98,14 @@ details; this file is what a newcomer would get wrong without them.
 - 2026-12-29: the commits check reads the blocked email pattern from a
   repository secret, not a variable or the workflow, so public files and
   logs don't show it.
+- 2026-12-29: dependencies built into the provider may only use MIT,
+  Apache-2.0, BSD-2/3-Clause, ISC, 0BSD, MPL-2.0, CC0-1.0 or Unlicense
+  (the `licenses` check), because those all go with the provider's own
+  MPL-2.0 and with publishing binaries on public registries.
+- 2026-12-29: releases are built with the `toolchain` in `go.mod`, kept on
+  a Go version that still gets security fixes, and `vulncheck` scans main
+  and the latest release every day, because Dependabot didn't report the
+  44 reachable standard library vulnerabilities in v0.4.1.
 
 ## Lessons
 
@@ -112,3 +120,5 @@ details; this file is what a newcomer would get wrong without them.
   After a release, check both registries.
 - 2026-12-29: a repository variable passed through `env` showed in the
   public run log. Anything that must stay private is a secret.
+- 2026-12-29: v0.4.1 and earlier were built with Go 1.25, after it stopped
+  getting security fixes. Dependabot doesn't cover the Go version itself.
