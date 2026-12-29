@@ -3,8 +3,8 @@
 For the maintainer. A release is a signed GitHub release made by
 [GoReleaser](https://goreleaser.com) when a `vX.Y.Z` tag is pushed (see
 [`.github/workflows/release.yml`](.github/workflows/release.yml)). The
-OpenTofu registry reads releases from GitHub, so there is nothing to upload
-anywhere else.
+OpenTofu and Terraform registries read releases from GitHub, so there is
+nothing to upload anywhere else.
 
 ## Once
 
@@ -61,6 +61,27 @@ automation rejects issues made through the API or `gh`.
 
 The registry finds new versions by itself after that.
 
+### 5. List the provider in the Terraform registry
+
+The Terraform registry is managed through
+[HCP Terraform](https://app.terraform.io), in an organization of its own
+(here `free-kittens`, in a non-EU region: EU organizations can't have public
+namespaces).
+
+1. Install HashiCorp's Terraform Cloud GitHub App on the `free-kittens`
+   account, limited to this repository. Start from HCP Terraform (Registry →
+   Public Namespaces → New Namespace → Add GitHub Account), so it is the
+   right app.
+2. Claim the `free-kittens` namespace there.
+3. In the namespace's Settings, add the public key under GPG Keys
+   (`gpg --armor --export <KEY ID>`).
+4. Publish → Provider → this repository.
+
+Publishing adds a webhook, so new releases appear by themselves. The
+registry wants every file in `SHA256SUMS` to be one it downloads, so
+`SHA256SUMS` lists only the zips and the manifest; the SBOMs are signed one
+by one instead. It refused v0.3.0 and v0.4.0, from before that change.
+
 ## Every release
 
 1. Close the milestone's issues.
@@ -78,13 +99,18 @@ The registry finds new versions by itself after that.
    ```
 
    The workflow refuses a tag that isn't a version or isn't on `main`.
-5. Check the release: a zip and an SBOM (`.sbom.json`) per platform, `SHA256SUMS`,
-   `SHA256SUMS.sig` and `manifest.json`. To check the signature:
+5. Check the release: per platform a zip, an SBOM (`.sbom.json`) and its
+   signature (`.sbom.json.sig`), and `SHA256SUMS`, `SHA256SUMS.sig` and
+   `manifest.json`. `SHA256SUMS` lists only the zips and the manifest. To
+   check the signature:
 
    ```shell
    gh release download v0.1.0 -R free-kittens/terraform-provider-njalla -p '*SHA256SUMS*' -D /tmp/njalla-check
    gpg --verify /tmp/njalla-check/*_SHA256SUMS.sig /tmp/njalla-check/*_SHA256SUMS
    ```
 
-6. Once the registry lists it, try it in an empty folder with
-   `tofu init` (it should say the provider is signed).
+6. Once both registries list it, try it in an empty folder with
+   `tofu init` and `terraform init`. Both should say the provider is signed;
+   Terraform calls it "self-signed", which is normal for a community
+   provider. The Terraform registry also shows any version it refused, with
+   the reason, under Registry → Public Namespaces in HCP Terraform.
