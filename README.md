@@ -21,7 +21,8 @@
 
 # Njalla provider for OpenTofu
 
-Manage DNS records at [Njalla](https://njal.la) with [OpenTofu](https://opentofu.org).
+Manage DNS records, domain settings, VPNs and API tokens at
+[Njalla](https://njal.la) with [OpenTofu](https://opentofu.org).
 It also works with Terraform: every change is tested with both, and it is
 on both the [OpenTofu](https://search.opentofu.org/provider/free-kittens/njalla/latest)
 and the [Terraform](https://registry.terraform.io/providers/free-kittens/njalla/latest)
@@ -66,6 +67,8 @@ tofu plan      # or: terraform plan
 
 Create the token in the Njalla panel's settings. A token can be limited to
 some domains, record types and IP addresses. Give it no more than it needs.
+Further tokens, such as one for ACME challenges, can then be managed with
+the [`njalla_api_token`](docs/resources/api_token.md) resource.
 
 ## Privacy
 
@@ -149,8 +152,10 @@ Njalla refuses one. Two ways to switch, both work:
 
 ## Known limits
 
-- Not yet: domain settings, DNSSEC, glue records, email forwards, servers, VPNs.
-  See the [roadmap](ROADMAP.md).
+- Servers aren't covered yet: they come in v0.5.0.
+- Some of the API is left out on purpose: registering and renewing domains,
+  payments and the wallet, and one-off actions such as restarting a server.
+  See [Not planned](ROADMAP.md#not-planned) in the roadmap for why.
 
 ## Development
 
