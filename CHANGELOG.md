@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Security: releases are built with Go 1.27.5 (`toolchain` in `go.mod`)
+  instead of Go 1.25.8, which no longer gets security fixes. `govulncheck`
+  found 44 standard library vulnerabilities reachable from the v0.4.1
+  binary; with Go 1.27.5 there are none.
+- Security: `golang.org/x/net` 0.65.0 (from 0.58.0), fixing vulnerabilities
+  the provider's code reaches, and newer `golang.org/x/crypto`, `sys`,
+  `text`, `sync`, `mod` and `tools`.
+- Building from source needs Go 1.26 or newer (was 1.25), because
+  `golang.org/x/net` 0.65.0 needs it.
+
 ## 0.4.1 (2026-12-28)
 
 The first release for the Terraform registry with VPNs and API tokens. The
