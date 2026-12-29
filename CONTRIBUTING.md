@@ -76,7 +76,8 @@ Use a domain that holds nothing important.
    `internal/provider` that runs through the CLI. If the fake API doesn't do
    what the real one does, fix the fake too.
 3. If users will notice the change, update `CHANGELOG.md` (under
-   "Unreleased") and the docs: attribute descriptions live in the schema in
+   "Unreleased", in the group that fits: Added, Changed, Deprecated,
+   Removed, Fixed or Security) and the docs: attribute descriptions live in the schema in
    `internal/provider`, everything else in `templates/` and `examples/`.
    Then run `make docs` and commit what it changes in `docs/`. CI fails if
    `docs/` doesn't match. It reads the schema with `tofu`, so no Terraform binary is downloaded.
