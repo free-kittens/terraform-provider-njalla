@@ -1,0 +1,32 @@
+# Checks the licenses of every package built into the provider
+# (engineering baseline BL-05). Only the licenses in ALLOWED may be used:
+# permissive ones and MPL-2.0, which all go with the provider's own
+# MPL-2.0 and with how it is shared (see Decisions in AGENTS.md).
+# A dependency under any other license, or one go-licenses can't
+# identify, fails the check.
+name: licenses
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  licenses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ALLOWED: MIT,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,0BSD,MPL-2.0,CC0-1.0,Unlicense
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: go-licenses
+        run: |
+          go run github.com/google/go-licenses/v2@v2.0.1 report . 2>/dev/null \
+            | awk -F, '{print "- " $3 "  " $1}' | sort >> "$GITHUB_STEP_SUMMARY"
+          go run github.com/google/go-licenses/v2@v2.0.1 check . --allowed_licenses="$ALLOWED"
