@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.2 (2026-12-29)
+
+A security release: the provider itself is the same as in 0.4.1, built with
+a supported Go and newer `golang.org/x` modules.
 
 - Security: releases are built with Go 1.27.5 (`toolchain` in `go.mod`)
   instead of Go 1.25.8, which no longer gets security fixes. `govulncheck`

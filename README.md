@@ -33,7 +33,7 @@ Built with the same care for privacy as Njalla: the provider talks only to
 Njalla, sends no telemetry and never logs your token or records. See
 [Privacy](#privacy).
 
-> **Status:** v0.4.1: DNS records, domains, VPNs, API tokens and Njalla's
+> **Status:** v0.4.2: DNS records, domains, VPNs, API tokens and Njalla's
 > server catalog. Servers follow in v0.5.0: see the [roadmap](ROADMAP.md).
 
 ## Use
