@@ -1,6 +1,6 @@
 #!/bin/sh
 # Generates docs/ from the provider's schema, the templates in templates/ and
-# the examples in examples/.
+# the examples in examples/, then checks the layout the registries expect.
 #
 # tfplugindocs would normally download a Terraform binary to read the schema.
 # Instead, OpenTofu reads it from a freshly built provider, and tfplugindocs
@@ -47,4 +47,8 @@ cd "$root"
 go tool tfplugindocs generate \
   --provider-name njalla \
   --rendered-provider-name Njalla \
+  --providers-schema "$work/schema-njalla.json"
+
+go tool tfplugindocs validate \
+  --provider-name njalla \
   --providers-schema "$work/schema-njalla.json"

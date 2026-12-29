@@ -31,7 +31,9 @@ jobs:
       - name: GoReleaser config is valid
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
-          version: "~> v2"
+          # An exact version, not "~> v2": Dependabot doesn't update it, so
+          # change it by hand in test.yml and release.yml together.
+          version: v2.20.7
           args: check
 
   docs:
@@ -52,7 +54,7 @@ jobs:
           tofu_wrapper: false
       - name: Examples are formatted
         run: tofu fmt -check -recursive -diff examples
-      - name: Generate docs
+      - name: Generate and validate docs
         run: ./scripts/docs.sh
       - name: Docs match
         run: |
@@ -62,8 +64,6 @@ jobs:
             echo "::error::docs/ is out of date. Run 'make docs' and commit the result."
             exit 1
           fi
-      - name: Docs layout
-        run: go tool tfplugindocs validate --provider-name njalla
 
   opentofu:
     name: OpenTofu ${{ matrix.version }}
