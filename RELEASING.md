@@ -138,22 +138,37 @@ fingerprint stays the same, so nothing changes in the registries. Then set
 
 ### Testing the backup
 
+The backup is the key exported as text, with its line breaks. To make one
+while the key is still in your keyring, copy it to the clipboard without
+showing it, store it, then clear the clipboard:
+
+```shell
+gpg --export-secret-keys --armor F19789C379D44BAB | pbcopy   # asks for the passphrase
+pbcopy < /dev/null
+```
+
 Once a year, and after replacing the backup, check that it restores and
-signs. Use a throwaway GnuPG home, so the real keyring isn't touched:
+signs. Use a throwaway GnuPG home, so the real keyring isn't touched, and
+run every line in the same shell: in another one `GNUPGHOME` is unset and
+gpg uses the real keyring. Copy the backup to the clipboard first, with
+the copy action of wherever it's kept: selecting hidden text can copy only
+the dots that hide it.
 
 ```shell
 export GNUPGHOME="$(mktemp -d)"
-gpg --import /path/to/the/backup.asc        # asks for the passphrase
+pbpaste > "$GNUPGHOME/backup.asc" && pbcopy < /dev/null
+gpg --import "$GNUPGHOME/backup.asc"        # asks for the passphrase
 echo test > "$GNUPGHOME/test"
 gpg --local-user F19789C379D44BAB --detach-sign "$GNUPGHOME/test"
 gpg --verify "$GNUPGHOME/test.sig" "$GNUPGHOME/test"
 gpgconf --kill gpg-agent && rm -rf "$GNUPGHOME" && unset GNUPGHOME
 ```
 
-`Good signature from "terraform-provider-njalla releases ..."` means the
-backup works. Write the date here.
+`no valid OpenPGP data found` means the clipboard didn't hold the key, or
+its line breaks were lost. `Good signature from "terraform-provider-njalla
+releases ..."` means the backup works. Write the date here.
 
-Last successful test: **not yet done**.
+Last successful test: **2026-12-29**.
 
 ### A new signing key
 
