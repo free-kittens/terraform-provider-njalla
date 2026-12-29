@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -363,5 +364,79 @@ func TestServer_Validation(t *testing.T) {
 	}
 	if env.fake != nil && env.fake.Calls()["add-server"] != 0 {
 		t.Error("a server was ordered")
+	}
+}
+
+// A larger type is an in-place edit-server; a smaller one goes through
+// reset-server, because Njalla's edit-server only upgrades. Both keep the
+// server's id. On the fake only: against the real API, each step changes
+// what the test server costs.
+func TestServer_TypeChange(t *testing.T) {
+	env := newServerEnv(t)
+	if env.Live {
+		t.Skip("changes the type of a real server")
+	}
+	name := acctest.RandomWithPrefix("tfacc")
+	cfg := func(typ string) string {
+		return strings.Replace(serverConfig(name, "debian13", fmt.Sprintf("ssh_key = %q", testKey)),
+			`type = "njalla1"`, fmt.Sprintf("type = %q", typ), 1)
+	}
+	var id string
+	sameID := func(s *terraform.State) error {
+		got := s.RootModule().Resources["njalla_server.test"].Primary.ID
+		if id == "" {
+			id = got
+		} else if got != id {
+			return fmt.Errorf("server id changed from %s to %s: it was replaced", id, got)
+		}
+		return nil
+	}
+	typeAt := func(want string) resource.TestCheckFunc {
+		return env.serverAt(func(s *njalla.Server) error {
+			if s.Type != want {
+				return fmt.Errorf("type at Njalla is %s, want %s", s.Type, want)
+			}
+			return nil
+		})
+	}
+	update := resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+		plancheck.ExpectResourceAction("njalla_server.test", plancheck.ResourceActionUpdate),
+	}}
+	env.run(t, resource.TestCase{
+		CheckDestroy: env.serversGone,
+		Steps: []resource.TestStep{
+			{Config: cfg("njalla2"), Check: resource.ComposeAggregateTestCheckFunc(sameID, typeAt("njalla2"))},
+			{
+				Config:           cfg("njalla3"),
+				ConfigPlanChecks: update,
+				Check: resource.ComposeAggregateTestCheckFunc(sameID, typeAt("njalla3"),
+					env.fakeCalls(map[string]int{"edit-server": 1, "reset-server": 0})),
+			},
+			{
+				Config:           cfg("njalla1"),
+				ConfigPlanChecks: update,
+				Check: resource.ComposeAggregateTestCheckFunc(sameID, typeAt("njalla1"),
+					env.fakeCalls(map[string]int{"edit-server": 1, "reset-server": 1, "add-server": 1})),
+			},
+		},
+	})
+}
+
+func TestIsDowngrade(t *testing.T) {
+	for _, c := range []struct {
+		from, to string
+		want     bool
+	}{
+		{"njalla3", "njalla1", true},
+		{"njalla1", "njalla3", false},
+		{"njalla2", "njalla2", false},
+		{"njalla6", "njalla10", false},
+		{"njalla10", "njalla6", true},
+		{"custom", "njalla1", false},
+		{"njalla2", "other", false},
+	} {
+		if got := isDowngrade(c.from, c.to); got != c.want {
+			t.Errorf("isDowngrade(%q, %q) = %v, want %v", c.from, c.to, got, c.want)
+		}
 	}
 }

@@ -7,7 +7,9 @@
   IPv6 addresses for DNS records and outputs. Creating one pays for `months`
   from the Njalla wallet, and the plan says so. Changing `os` reinstalls the
   server in place with reset-server, which deletes its data, and the plan
-  warns before it does. Renewals are left to `autorenew`. Destroying a
+  warns before it does. A larger `type` upgrades the server in place, which
+  moves its expiry earlier; a smaller one reinstalls it, because Njalla can
+  only downgrade that way, and the plan warns about both. Renewals are left to `autorenew`. Destroying a
   server turns `autorenew` off and then removes it; Njalla keeps a removed
   server in the account until its paid time runs out, and the provider
   treats it as gone. Servers can be imported by id. A private key in

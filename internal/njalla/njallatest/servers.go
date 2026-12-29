@@ -103,6 +103,14 @@ func (s *Server) handleServer(w http.ResponseWriter, req request) {
 			writeError(w, req.ID, 400, "Invalid server type.")
 			return
 		}
+		// Njalla's edit-server only upgrades. A downgrade goes through
+		// reset-server, which reinstalls the server (Njalla's guide to
+		// managing servers programmatically, 2026-12-28). The exact error
+		// isn't known.
+		if p.Type != nil && *p.Type < f.Type {
+			writeError(w, req.ID, 400, "Only upgrades are possible with edit-server.")
+			return
+		}
 		for dst, src := range map[*string]*string{&f.Name: p.Name, &f.Type: p.Type, &f.SSHKey: p.SSHKey, &f.ReverseName: p.ReverseName} {
 			if src != nil {
 				*dst = *src

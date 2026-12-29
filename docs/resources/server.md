@@ -78,8 +78,16 @@ a refresh drops it from the state, and the next plan orders a new one.
 
 ## Changes
 
-- `name`, `type`, `ssh_key`, `reverse_name` and `autorenew` change the
-  server in place, with Njalla's edit-server.
+- `name`, `ssh_key`, `reverse_name` and `autorenew` change the server in
+  place, with Njalla's edit-server.
+- A larger `type` upgrades the server in place, with edit-server. Nothing
+  is paid then: the time already paid for is spent faster, so the server's
+  `expiry` moves earlier. A larger disk only shows after the server is
+  restarted. The plan warns before an upgrade.
+- A smaller `type` reinstalls the server with reset-server, because Njalla
+  can only downgrade a server that way. **Everything on its disk is
+  deleted.** The server keeps its id and addresses, and its `expiry` moves
+  later. The plan warns before it does.
 - `os` reinstalls the server in place, with Njalla's reset-server. The
   server and its id are kept and not paid for again, but **everything on its
   disk is deleted**. The plan warns before it does.
@@ -124,7 +132,7 @@ Or on the command line: `tofu import njalla_server.irc 0123456789abcdef`.
 
 - `name` (String) The server's name in the Njalla panel. Changing it renames the server in place.
 - `os` (String) The operating system image, such as `debian13`. The `njalla_server_images` data source lists them; `empty` means none. Changing it reinstalls the server with Njalla's reset-server, which deletes everything on its disk. The plan warns when it will.
-- `type` (String) The server type, such as `njalla1`. The `njalla_server_types` data source lists them; sizes and prices are on Njalla's website. Changing it changes the type in place.
+- `type` (String) The server type, such as `njalla1`. The `njalla_server_types` data source lists them; sizes and prices are on Njalla's website. A larger type upgrades the server in place, which moves its expiry earlier. A smaller type reinstalls it, which deletes everything on its disk and moves its expiry later; Njalla can only downgrade a server that way.
 
 ### Optional
 

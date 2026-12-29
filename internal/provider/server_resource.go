@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"strconv"
 	"strings"
 	"time"
 
@@ -83,7 +84,9 @@ func (r *serverResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"type": schema.StringAttribute{
 				Required: true,
 				Description: "The server type, such as `njalla1`. The `njalla_server_types` data source lists them; " +
-					"sizes and prices are on Njalla's website. Changing it changes the type in place.",
+					"sizes and prices are on Njalla's website. A larger type upgrades the server in place, which moves its " +
+					"expiry earlier. A smaller type reinstalls it, which deletes everything on its disk and moves its " +
+					"expiry later; Njalla can only downgrade a server that way.",
 				Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"os": schema.StringAttribute{
@@ -201,13 +204,49 @@ func (r *serverResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	}
 	var state serverModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() || plan.OS.IsUnknown() || plan.OS.Equal(state.OS) {
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	name, id := state.Name.ValueString(), state.ID.ValueString()
+	if known(plan.Type) && !plan.Type.Equal(state.Type) {
+		from, to := state.Type.ValueString(), plan.Type.ValueString()
+		if isDowngrade(from, to) {
+			resp.Diagnostics.AddAttributeWarning(path.Root("type"), "Downgrading reinstalls the server",
+				fmt.Sprintf("Applying this reinstalls server %s (%s) as %s instead of %s, because Njalla can only "+
+					"downgrade a server by reinstalling it. Everything on its disk is deleted. The server keeps its id "+
+					"and addresses, and its expiry moves later: the time paid for is worth more on a smaller type.",
+					name, id, to, from))
+		} else {
+			resp.Diagnostics.AddAttributeWarning(path.Root("type"), "Upgrading moves the expiry earlier",
+				fmt.Sprintf("Applying this upgrades server %s (%s) from %s to %s in place. Nothing is paid now: "+
+					"the time already paid for is spent faster, so the server expires earlier. A larger disk only "+
+					"shows after the server is restarted.", name, id, from, to))
+		}
+	}
+	if plan.OS.IsUnknown() || plan.OS.Equal(state.OS) {
 		return
 	}
 	resp.Diagnostics.AddAttributeWarning(path.Root("os"), "Changing os reinstalls the server",
 		fmt.Sprintf("Applying this reinstalls server %s (%s) with %s instead of %s. Everything on its disk is "+
 			"deleted. The server itself is kept, so it isn't paid for again.",
-			state.Name.ValueString(), state.ID.ValueString(), plan.OS.ValueString(), state.OS.ValueString()))
+			name, id, plan.OS.ValueString(), state.OS.ValueString()))
+}
+
+// serverTypeSize returns the number in a type name such as njalla3, which
+// grows with the server's size, or false for a name without one.
+func serverTypeSize(t string) (int, bool) {
+	n, err := strconv.Atoi(strings.TrimPrefix(t, "njalla"))
+	return n, err == nil && strings.HasPrefix(t, "njalla")
+}
+
+// isDowngrade reports whether going from one type to the other makes the
+// server smaller. Njalla's edit-server only upgrades; a downgrade needs
+// reset-server, which reinstalls the server. Names without a size count as
+// an upgrade, so Njalla's own answer decides.
+func isDowngrade(from, to string) bool {
+	f, ok1 := serverTypeSize(from)
+	t, ok2 := serverTypeSize(to)
+	return ok1 && ok2 && t < f
 }
 
 func (r *serverResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -344,7 +383,10 @@ func (r *serverResource) Update(ctx context.Context, req resource.UpdateRequest,
 		}
 	}
 	setStr(plan.Name, state.Name, &ch.Name)
-	setStr(plan.Type, state.Type, &ch.Type)
+	downgrade := known(plan.Type) && isDowngrade(state.Type.ValueString(), plan.Type.ValueString())
+	if !downgrade {
+		setStr(plan.Type, state.Type, &ch.Type)
+	}
 	setStr(plan.ReverseName, state.ReverseName, &ch.ReverseName)
 	if known(plan.SSHKey) && !sameKey(plan.SSHKey.ValueString(), state.SSHKey.ValueString()) {
 		v := strings.TrimSpace(plan.SSHKey.ValueString())
@@ -360,7 +402,9 @@ func (r *serverResource) Update(ctx context.Context, req resource.UpdateRequest,
 		}
 	}
 
-	if !plan.OS.Equal(state.OS) {
+	// A new os, or a smaller type, needs a reinstall: reset-server takes
+	// both.
+	if !plan.OS.Equal(state.OS) || downgrade {
 		task, err := r.client.ResetServer(ctx, id, plan.OS.ValueString(), strings.TrimSpace(plan.SSHKey.ValueString()), plan.Type.ValueString())
 		if err != nil {
 			resp.Diagnostics.AddError("Reinstalling the server failed", err.Error())
