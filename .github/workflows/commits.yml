@@ -1,5 +1,12 @@
 # Checks every pull request: the title and each commit follow Conventional
-# Commits, and no commit carries a work (IKEA) email address. See
+# Commits, and no commit's author or committer email matches the repository
+# secret BLOCKED_EMAIL_PATTERN (an extended regex), which keeps the
+# maintainer's other identities out of this repo. It is a secret, not a
+# variable or a line in this file, so the public file and the public run
+# logs don't show it: GitHub prints a step's environment in the log, and
+# masks only secrets. Pull requests from forks don't get secrets, so for
+# them the identity check is skipped; otherwise the check fails if the
+# secret is missing, so it can't stop working without notice. See
 # CONTRIBUTING.md.
 name: commits
 
@@ -13,27 +20,38 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Check title, messages and identities
         env:
           TITLE: ${{ github.event.pull_request.title }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          BLOCKED: ${{ secrets.BLOCKED_EMAIL_PATTERN }}
+          FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           pattern='^(feat|fix|docs|test|ci|build|refactor|perf|style|chore|revert)(\([a-z0-9._/-]+\))?!?: .+'
-          blocked='@([a-z0-9.-]+\.)?ikea\.com$'
           bad=0
+          if [ -z "$BLOCKED" ]; then
+            if [ "$FORK" = true ]; then
+              echo "::notice::Pull requests from forks don't get secrets, so commit identities aren't checked."
+            else
+              echo "::error::The repository secret BLOCKED_EMAIL_PATTERN is not set, so identities can't be checked."
+              bad=1
+            fi
+          fi
           if ! printf '%s\n' "$TITLE" | grep -Eq "$pattern"; then
             echo "::error::PR title is not a Conventional Commit: $TITLE"
             bad=1
           fi
           while IFS=$'\t' read -r sha author committer subject; do
             for email in "$author" "$committer"; do
-              if printf '%s\n' "$email" | grep -Eiq "$blocked"; then
-                echo "::error::Commit $sha has a work email address. Re-author it with the free-kittens identity."
+              if [ -n "$BLOCKED" ] && printf '%s\n' "$email" | grep -Eiq "$BLOCKED"; then
+                echo "::error::Commit $sha has an email address matching BLOCKED_EMAIL_PATTERN. Re-author it with the free-kittens identity."
                 bad=1
                 break
               fi
