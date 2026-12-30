@@ -32,6 +32,7 @@ archives:
 # manifest. The Terraform registry refuses a release whose SHA256SUMS lists
 # files it isn't sent, as v0.3.0 and v0.4.0 did with the SBOMs.
 checksum:
+  ids: [registry]
   extra_files:
     - glob: terraform-registry-manifest.json
       name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"
