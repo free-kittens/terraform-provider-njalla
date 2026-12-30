@@ -117,6 +117,24 @@ func (e *testEnv) serverAt(check func(*njalla.Server) error) resource.TestCheckF
 	}
 }
 
+// stateMatches checks that the state holds what Njalla reports after an
+// apply: a type change moves the expiry, and a reinstall is building until
+// it's done. The provider has to read both, not keep the old values.
+func (e *testEnv) stateMatches(s *terraform.State) error {
+	attrs := s.RootModule().Resources["njalla_server.test"].Primary.Attributes
+	return e.serverAt(func(srv *njalla.Server) error {
+		for k, want := range map[string]string{"expiry": srv.Expiry, "status": srv.Status, "os_state": srv.OSState} {
+			if attrs[k] != want {
+				return fmt.Errorf("%s in the state is %q, Njalla says %q", k, attrs[k], want)
+			}
+		}
+		if srv.Building() {
+			return fmt.Errorf("the apply ended while Njalla was still building the server")
+		}
+		return nil
+	})(s)
+}
+
 func TestServer_Lifecycle(t *testing.T) {
 	env := newServerEnv(t)
 	name := acctest.RandomWithPrefix("tfacc")
@@ -201,6 +219,7 @@ func TestServer_Lifecycle(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					sameID,
 					resource.TestCheckResourceAttr("njalla_server.test", "os", "ubuntu2404"),
+					env.stateMatches,
 					env.serverAt(func(s *njalla.Server) error {
 						if s.OS != "ubuntu2404" || s.SSHKey != testKey2 {
 							return fmt.Errorf("at Njalla: %+v", *s)
@@ -405,17 +424,17 @@ func TestServer_TypeChange(t *testing.T) {
 	env.run(t, resource.TestCase{
 		CheckDestroy: env.serversGone,
 		Steps: []resource.TestStep{
-			{Config: cfg("njalla2"), Check: resource.ComposeAggregateTestCheckFunc(sameID, typeAt("njalla2"))},
+			{Config: cfg("njalla2"), Check: resource.ComposeAggregateTestCheckFunc(sameID, typeAt("njalla2"), env.stateMatches)},
 			{
 				Config:           cfg("njalla3"),
 				ConfigPlanChecks: update,
-				Check: resource.ComposeAggregateTestCheckFunc(sameID, typeAt("njalla3"),
+				Check: resource.ComposeAggregateTestCheckFunc(sameID, typeAt("njalla3"), env.stateMatches,
 					env.fakeCalls(map[string]int{"edit-server": 1, "reset-server": 0})),
 			},
 			{
 				Config:           cfg("njalla1"),
 				ConfigPlanChecks: update,
-				Check: resource.ComposeAggregateTestCheckFunc(sameID, typeAt("njalla1"),
+				Check: resource.ComposeAggregateTestCheckFunc(sameID, typeAt("njalla1"), env.stateMatches,
 					env.fakeCalls(map[string]int{"edit-server": 1, "reset-server": 1, "add-server": 1})),
 			},
 		},

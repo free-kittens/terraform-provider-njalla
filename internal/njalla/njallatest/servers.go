@@ -5,14 +5,18 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/free-kittens/terraform-provider-njalla/internal/njalla"
 )
 
 type fakeServer struct {
 	njalla.Server
-	n    int    // its number, for its addresses
-	task string // the task installing it, until it is done
+	n        int    // its number, for its addresses
+	task     string // the task installing it, until it is done
+	building int    // how many more reads show it reinstalling
 }
 
 type serverParams struct {
@@ -76,7 +80,7 @@ func (s *Server) handleServer(w http.ResponseWriter, req request) {
 		s.nextID++
 		f := &fakeServer{n: s.nextID, Server: njalla.Server{
 			ID: fmt.Sprintf("fakesrv%06d", s.nextID), Name: *p.Name, Type: *p.Type, OS: *p.OS,
-			Expiry: fmt.Sprintf("2027-%02d-27T12:00:00Z", *p.Months), Status: "running",
+			Expiry: time.Now().UTC().AddDate(0, int(*p.Months), 0).Format(time.DateOnly), Status: "active",
 		}}
 		if p.SSHKey != nil {
 			f.SSHKey = *p.SSHKey
@@ -111,6 +115,9 @@ func (s *Server) handleServer(w http.ResponseWriter, req request) {
 			writeError(w, req.ID, 400, "Only upgrades are possible with edit-server.")
 			return
 		}
+		if p.Type != nil {
+			f.Expiry = shiftExpiry(f.Expiry, f.Type, *p.Type)
+		}
 		for dst, src := range map[*string]*string{&f.Name: p.Name, &f.Type: p.Type, &f.SSHKey: p.SSHKey, &f.ReverseName: p.ReverseName} {
 			if src != nil {
 				*dst = *src
@@ -130,10 +137,13 @@ func (s *Server) handleServer(w http.ResponseWriter, req request) {
 			f.SSHKey = *p.SSHKey
 		}
 		if p.Type != nil && *p.Type != "" {
+			f.Expiry = shiftExpiry(f.Expiry, f.Type, *p.Type)
 			f.Type = *p.Type
 		}
-		f.task = s.newTask()
-		writeResult(w, req.ID, map[string]any{"task": f.task})
+		// Njalla answers with the server, building, and names no task
+		// (2026-12-30). The addresses stay.
+		f.building = s.TaskPolls + 1
+		writeResult(w, req.ID, toWireServer(s.serverView(f)))
 	case "remove-server":
 		// Njalla keeps a removed server in the account, marked as removed,
 		// until its paid time runs out.
@@ -155,13 +165,31 @@ func (s *Server) newTask() string {
 // no addresses and its OS is being installed. Called with s.mu held.
 func (s *Server) serverView(f *fakeServer) njalla.Server {
 	v := f.Server
-	if left, ok := s.tasks[f.task]; ok && left > 0 {
-		v.OSState = "installing"
+	if left, ok := s.tasks[f.task]; ok && left > 0 && v.Status != "removed" {
+		v.Status, v.OSState = "building", "starting"
 		return v
 	}
 	v.OSState = "running"
 	v.IPs = []string{fmt.Sprintf("192.0.2.%d", f.n%250+1), fmt.Sprintf("2001:db8::%x", f.n)}
+	if f.building > 0 && v.Status != "removed" {
+		f.building--
+		v.Status, v.OSState = "building", "starting"
+	}
 	return v
+}
+
+// shiftExpiry moves a server's expiry when its type changes: the time paid
+// for is spent faster on a larger type. Njalla moved it from 2027-01-30 to
+// 2027-01-15 for njalla1 to njalla2, and back to 2027-01-31 (2026-12-30).
+// The fake moves it two weeks per size.
+func shiftExpiry(expiry, from, to string) string {
+	t, err := time.Parse(time.DateOnly, expiry)
+	a, errA := strconv.Atoi(strings.TrimPrefix(from, "njalla"))
+	b, errB := strconv.Atoi(strings.TrimPrefix(to, "njalla"))
+	if err != nil || errA != nil || errB != nil {
+		return expiry
+	}
+	return t.AddDate(0, 0, 14*(a-b)).Format(time.DateOnly)
 }
 
 func toWireServer(v njalla.Server) map[string]any {

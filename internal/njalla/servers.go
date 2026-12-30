@@ -34,9 +34,10 @@ func (c *Client) ListServerImages(ctx context.Context) ([]string, error) {
 }
 
 // Server is a virtual server, as get-server and list-servers return it.
-// Njalla's documentation leaves the answer out ("..."); the field names
-// follow Sighery/gonjalla, which reads the same API, and are checked by the
-// live tests before a release.
+// Njalla's documentation leaves the answer out ("..."). The field names
+// were checked against the real API on 2026-12-30: status is "building"
+// while a server is installed, then "active", and "removed" after
+// remove-server; expiry is a date such as "2027-01-30".
 type Server struct {
 	ID          string
 	Name        string
@@ -67,11 +68,18 @@ type wireServer struct {
 
 // Removed reports whether the server was removed. Njalla support said on
 // 2026-12-28 that a removed server stays in the account, marked as
-// removed, and can be renewed until its paid time runs out. The exact
-// status text isn't documented, so any status starting with "remov"
-// counts.
+// removed, and can be renewed until its paid time runs out. Its status is
+// "removed" (seen on 2026-12-30), and it has no addresses left. Any status
+// starting with "remov" counts, in case the wording changes.
 func (s Server) Removed() bool {
 	return strings.HasPrefix(strings.ToLower(s.Status), "remov")
+}
+
+// Building reports whether Njalla is still installing the server. While a
+// server is created or reinstalled its status is "building" (seen on
+// 2026-12-30, with os_state "starting"), then "active".
+func (s Server) Building() bool {
+	return strings.EqualFold(s.Status, "building")
 }
 
 // UnmarshalJSON accepts the id as a string or a number, and null for any
@@ -188,7 +196,9 @@ func (c *Client) EditServer(ctx context.Context, id string, ch ServerChanges) er
 }
 
 // ResetServer reinstalls a server with an operating system image. Everything
-// on its disk is lost. It returns the task doing it, if Njalla names one.
+// on its disk is lost. It returns the task doing it, if Njalla names one. On
+// 2026-12-30 Njalla answered with the server itself, its status "building",
+// and no task: wait for the server instead (Server.Building).
 func (c *Client) ResetServer(ctx context.Context, id, os, sshKey, typ string) (string, error) {
 	var res taskResult
 	err := c.Call(ctx, "reset-server", map[string]string{"id": id, "os": os, "ssh_key": sshKey, "type": typ}, &res)
@@ -217,7 +227,9 @@ const (
 // {id, status: object} without saying what the object holds, so the state
 // is read from the words in it: "done", "finished", "completed" or
 // "success" mean done, "failed" or "error" mean failed, anything else is
-// still running. A task Njalla no longer knows (404) is done.
+// still running. A task Njalla no longer knows (404) is done. On
+// 2026-12-30 Njalla answered an unknown task id with status "PENDING", and
+// reset-server named no task, so the provider waits for the server itself.
 func (c *Client) CheckTask(ctx context.Context, task string) (TaskState, error) {
 	var res struct {
 		Status json.RawMessage `json:"status"`

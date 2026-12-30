@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -223,6 +224,18 @@ func (r *serverResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 					"shows after the server is restarted.", name, id, from, to))
 		}
 	}
+	// Njalla changes these, so they're read after the apply: a type change
+	// moves the expiry, and a reinstall also changes the status.
+	typeChange := known(plan.Type) && !plan.Type.Equal(state.Type)
+	reinstall := (typeChange && isDowngrade(state.Type.ValueString(), plan.Type.ValueString())) ||
+		(!plan.OS.IsNull() && !plan.OS.Equal(state.OS))
+	if typeChange || reinstall {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("expiry"), types.StringUnknown())...)
+	}
+	if reinstall {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("status"), types.StringUnknown())...)
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("os_state"), types.StringUnknown())...)
+	}
 	if plan.OS.IsUnknown() || plan.OS.Equal(state.OS) {
 		return
 	}
@@ -297,15 +310,16 @@ func (r *serverResource) Create(ctx context.Context, req resource.CreateRequest,
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
-// waitInstalled waits for a server's installation task, then for it to have
-// an address, and returns it as last read. Anything that stops it is a
-// warning: the server exists either way.
+// waitInstalled waits for a server's installation task, if Njalla named
+// one, then until it has an address and has stopped building, and returns
+// it as last read. Anything that stops it is a warning: the server exists
+// either way.
 func (r *serverResource) waitInstalled(ctx context.Context, id, task string, diags *diag.Diagnostics) *njalla.Server {
 	if task != "" {
 		if err := r.client.WaitTask(ctx, task, serverPoll); err != nil {
 			diags.AddWarning("The server may not be ready",
 				fmt.Sprintf("Njalla's task for server %s didn't finish: %s. The server exists and is in the state; "+
-					"refresh or apply again later to read its addresses.", id, err))
+					"refresh or apply again later to read it.", id, err))
 		}
 	}
 	var last *njalla.Server
@@ -313,19 +327,19 @@ func (r *serverResource) waitInstalled(ctx context.Context, id, task string, dia
 		s, err := r.client.GetServer(ctx, id)
 		switch {
 		case err != nil && ctx.Err() == nil:
-			diags.AddWarning("Reading the new server failed", fmt.Sprintf("Server %s was created, but reading it failed: %s.", id, err))
+			diags.AddWarning("Reading the server failed", fmt.Sprintf("Reading server %s failed: %s.", id, err))
 			return last
 		case s != nil:
 			last = s
-			if len(s.IPs) > 0 {
+			if len(s.IPs) > 0 && !s.Building() {
 				return s
 			}
 		}
 		select {
 		case <-ctx.Done():
-			diags.AddWarning("The server has no address yet",
-				fmt.Sprintf("Server %s was created, but Njalla gave it no address within %s. It is in the state; "+
-					"refresh or apply again later to read its addresses.", id, serverWait))
+			diags.AddWarning("The server isn't ready yet",
+				fmt.Sprintf("Njalla was still installing server %s, or had given it no address, after %s. It is in "+
+					"the state; refresh or apply again later to read it.", id, serverWait))
 			return last
 		case <-time.After(serverPoll):
 		}
@@ -404,40 +418,46 @@ func (r *serverResource) Update(ctx context.Context, req resource.UpdateRequest,
 
 	// A new os, or a smaller type, needs a reinstall: reset-server takes
 	// both.
+	var read *njalla.Server
 	if !plan.OS.Equal(state.OS) || downgrade {
 		task, err := r.client.ResetServer(ctx, id, plan.OS.ValueString(), strings.TrimSpace(plan.SSHKey.ValueString()), plan.Type.ValueString())
 		if err != nil {
 			resp.Diagnostics.AddError("Reinstalling the server failed", err.Error())
 			return
 		}
-		if task != "" {
-			wctx, cancel := context.WithTimeout(ctx, serverWait)
-			err := r.client.WaitTask(wctx, task, serverPoll)
-			cancel()
-			if err != nil {
-				resp.Diagnostics.AddWarning("The reinstall may not be finished",
-					fmt.Sprintf("Njalla's task for reinstalling server %s didn't finish: %s.", id, err))
-			}
-		}
+		wctx, cancel := context.WithTimeout(ctx, serverWait)
+		read = r.waitInstalled(wctx, id, task, &resp.Diagnostics)
+		cancel()
 	}
 
-	// What Njalla reports (status, addresses and so on) keeps its planned
-	// value, which is the state's; the next refresh reads any change, such
-	// as the os_state of a reinstall. Only values that were null, such as
-	// the addresses of a server that had none yet, are planned as unknown
-	// and read now.
-	if plan.SSHKey.IsUnknown() || plan.IPv4.IsUnknown() || plan.IPv6.IsUnknown() {
-		s, err := r.client.GetServer(ctx, id)
-		if err != nil {
-			resp.Diagnostics.AddError("Reading the server failed", err.Error())
-			return
-		}
-		read := plan
-		resp.Diagnostics.Append(setServer(ctx, &read, s)...)
-		for _, p := range []struct{ dst, src *types.String }{{&plan.SSHKey, &read.SSHKey}, {&plan.IPv4, &read.IPv4}, {&plan.IPv6, &read.IPv6}} {
-			if p.dst.IsUnknown() {
-				*p.dst = *p.src
+	// What Njalla reports keeps its planned value, which is the state's,
+	// except what the plan left unknown: the expiry after a type change,
+	// the status after a reinstall, and the addresses of a server that had
+	// none yet. Those are read now.
+	var got serverModel
+	pairs := func() [][2]*types.String {
+		return [][2]*types.String{{&plan.SSHKey, &got.SSHKey}, {&plan.IPv4, &got.IPv4}, {&plan.IPv6, &got.IPv6},
+			{&plan.Status, &got.Status}, {&plan.OSState, &got.OSState}, {&plan.Expiry, &got.Expiry},
+			{&plan.ReverseName, &got.ReverseName}}
+	}
+	if plan.IPs.IsUnknown() || slices.ContainsFunc(pairs(), func(p [2]*types.String) bool { return p[0].IsUnknown() }) {
+		if read == nil {
+			s, err := r.client.GetServer(ctx, id)
+			if err != nil {
+				resp.Diagnostics.AddError("Reading the server failed", err.Error())
+				return
 			}
+			read = s
+		}
+		got = plan
+		resp.Diagnostics.Append(setServer(ctx, &got, read)...)
+		for _, p := range pairs() {
+			if p[0].IsUnknown() {
+				*p[0] = *p[1]
+			}
+		}
+		if plan.IPs.IsUnknown() {
+			plan.IPs = got.IPs
 		}
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)

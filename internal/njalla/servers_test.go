@@ -51,8 +51,19 @@ func TestServerLifecycle_OnFake(t *testing.T) {
 	if err := c.EditServer(ctx, id, njalla.ServerChanges{Name: &name}); err != nil {
 		t.Fatal(err)
 	}
-	if task, err = c.ResetServer(ctx, id, "ubuntu2404", "", "njalla1"); err != nil || task == "" {
+	// Like Njalla, the fake answers reset-server with the server, building,
+	// and no task.
+	if task, err = c.ResetServer(ctx, id, "ubuntu2404", "", "njalla1"); err != nil || task != "" {
 		t.Fatalf("reset = %q, %v", task, err)
+	}
+	if s, err = c.GetServer(ctx, id); err != nil || s == nil || !s.Building() || len(s.IPs) != 2 {
+		t.Fatalf("while reinstalling: %+v, %v", s, err)
+	}
+	for i := 0; s != nil && s.Building() && i < 10; i++ {
+		s, err = c.GetServer(ctx, id)
+	}
+	if err != nil || s == nil || s.Building() || s.Status != "active" || s.OS != "ubuntu2404" {
+		t.Fatalf("reinstalled: %+v, %v", s, err)
 	}
 	if task, err = c.RemoveServer(ctx, id); err != nil || task == "" {
 		t.Fatalf("remove = %q, %v", task, err)
