@@ -59,8 +59,9 @@ An issue that makes a good case can change that.
    [Conventional Commit](CONTRIBUTING.md#commit-messages) title.
 2. When a milestone's issues are closed, the acceptance tests run against the
    real API with both OpenTofu and Terraform.
-3. `CHANGELOG.md` gets a section for the version, written from the
-   `feat` and `fix` commits since the last tag.
+3. The `Unreleased` section of `CHANGELOG.md`, kept in the
+   [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, becomes
+   the version's section.
 4. A tag `vX.Y.Z` is pushed. GoReleaser builds, signs and publishes the
    release, and the OpenTofu registry picks it up. The details are in
    [RELEASING.md](RELEASING.md).

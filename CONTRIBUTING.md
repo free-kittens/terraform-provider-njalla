@@ -76,7 +76,8 @@ Use a domain that holds nothing important.
    `internal/provider` that runs through the CLI. If the fake API doesn't do
    what the real one does, fix the fake too.
 3. If users will notice the change, update `CHANGELOG.md` (under
-   "Unreleased") and the docs: attribute descriptions live in the schema in
+   "Unreleased", in the group that fits: Added, Changed, Deprecated,
+   Removed, Fixed or Security) and the docs: attribute descriptions live in the schema in
    `internal/provider`, everything else in `templates/` and `examples/`.
    Then run `make docs` and commit what it changes in `docs/`. CI fails if
    `docs/` doesn't match. It reads the schema with `tofu`, so no Terraform binary is downloaded.
@@ -109,6 +110,8 @@ that breaks one of these won't be merged:
   analytics, crash reporting or update checks, and no dependency that adds
   them. When you add a dependency, check what it pulls into the provider
   binary: `go list -deps .`
+- **Only dependencies with an allowed license.** CI's `licenses` check lists
+  them: permissive licenses and MPL-2.0.
 - **Never log secrets or user data.** Not the token, not domain names, not
   record contents, not even at debug level. Error messages may name the API
   method that failed, but should only include user data when the user needs it

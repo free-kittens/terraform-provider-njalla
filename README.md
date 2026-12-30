@@ -21,7 +21,8 @@
 
 # Njalla provider for OpenTofu
 
-Manage DNS records at [Njalla](https://njal.la) with [OpenTofu](https://opentofu.org).
+Manage DNS records, domain settings, VPNs and API tokens at
+[Njalla](https://njal.la) with [OpenTofu](https://opentofu.org).
 It also works with Terraform: every change is tested with both, and it is
 on both the [OpenTofu](https://search.opentofu.org/provider/free-kittens/njalla/latest)
 and the [Terraform](https://registry.terraform.io/providers/free-kittens/njalla/latest)
@@ -32,7 +33,7 @@ Built with the same care for privacy as Njalla: the provider talks only to
 Njalla, sends no telemetry and never logs your token or records. See
 [Privacy](#privacy).
 
-> **Status:** v0.4.1: DNS records, domains, VPNs, API tokens and Njalla's
+> **Status:** v0.4.2: DNS records, domains, VPNs, API tokens and Njalla's
 > server catalog. Servers follow in v0.5.0: see the [roadmap](ROADMAP.md).
 
 ## Use
@@ -66,6 +67,8 @@ tofu plan      # or: terraform plan
 
 Create the token in the Njalla panel's settings. A token can be limited to
 some domains, record types and IP addresses. Give it no more than it needs.
+Further tokens, such as one for ACME challenges, can then be managed with
+the [`njalla_api_token`](docs/resources/api_token.md) resource.
 
 ## Privacy
 
@@ -149,8 +152,29 @@ Njalla refuses one. Two ways to switch, both work:
 
 ## Known limits
 
-- Not yet: domain settings, DNSSEC, glue records, email forwards, servers, VPNs.
-  See the [roadmap](ROADMAP.md).
+- Servers aren't covered yet: they come in v0.5.0.
+- Some of the API is left out on purpose: registering and renewing domains,
+  payments and the wallet, and one-off actions such as restarting a server.
+  See [Not planned](ROADMAP.md#not-planned) in the roadmap for why.
+
+## When something breaks
+
+Anyone who installs `free-kittens/njalla` from the OpenTofu or Terraform
+registry depends on it. The registries don't say who that is, so problems
+are announced here on GitHub:
+
+- **A broken release:** a pinned issue, open until a fixed version is
+  out. A published version never changes, so the fix is always a new
+  version, and the changelog says which versions were affected.
+- **A security problem:** a security advisory, as in
+  [SECURITY.md](SECURITY.md), and a `Security` entry in the changelog.
+
+To hear about fixes, choose **Watch → Custom → Releases** at the top of
+the repository: every fix comes as a release, and its notes say what was
+broken. Add **Issues** to also hear when a problem is first known.
+
+After anything that hurt, a short write-up of what happened, why, and what
+changed so it doesn't happen again goes in [post-mortems](post-mortems).
 
 ## Development
 

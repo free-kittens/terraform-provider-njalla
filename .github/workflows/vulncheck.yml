@@ -1,0 +1,68 @@
+# Checks the source on main and the latest release's binary for known
+# vulnerabilities in Go and the modules the provider uses (engineering
+# baseline BL-05). govulncheck only reports vulnerabilities the code can
+# actually reach. Runs every morning, by hand, and on pull requests that
+# change the modules or this workflow. A failed scheduled run is emailed to
+# the maintainer.
+#
+# A finding in the source needs a fix on main. A finding only in the
+# release binary means the fix is merged but not released yet.
+name: vulncheck
+
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - go.mod
+      - go.sum
+      - .github/workflows/vulncheck.yml
+
+permissions:
+  contents: read
+
+env:
+  GOVULNCHECK: golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: govulncheck
+        run: go run "$GOVULNCHECK" ./...
+
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Download the latest release's linux_amd64 binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          v=${tag#v}
+          dir="$RUNNER_TEMP/release"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$dir" \
+            --pattern "terraform-provider-njalla_${v}_linux_amd64.zip" \
+            --pattern "terraform-provider-njalla_${v}_SHA256SUMS"
+          cd "$dir"
+          grep "_linux_amd64.zip\$" "terraform-provider-njalla_${v}_SHA256SUMS" | sha256sum -c -
+          unzip -q "terraform-provider-njalla_${v}_linux_amd64.zip"
+          echo "BINARY=$dir/terraform-provider-njalla_v${v}" >> "$GITHUB_ENV"
+          echo "Scanning $tag"
+      - name: govulncheck
+        run: go run "$GOVULNCHECK" -mode=binary "$BINARY"
