@@ -55,6 +55,11 @@ details; this file is what a newcomer would get wrong without them.
 - The privacy rules in CONTRIBUTING.md are not optional: no calls except to
   Njalla, nothing secret or user data in logs, secrets marked `Sensitive`,
   a minimal User-Agent, proxies keep working.
+- When a release breaks or a fix reaches users late, the README's "When
+  something breaks" section says how users are told. Afterwards, write a
+  blameless post-mortem in `post-mortems/` from the ones there, with at
+  least one test or check so it doesn't happen again, and add the lesson
+  below. Say "suspected" for a cause that isn't proven.
 
 ## Never
 
@@ -118,8 +123,10 @@ details; this file is what a newcomer would get wrong without them.
   test domain is back on Njalla's name servers, then run it again alone.
 - 2026-12-28: the Terraform registry refused v0.3.0 and v0.4.0 because of
   the SBOMs in `SHA256SUMS`, which the OpenTofu registry didn't check.
-  After a release, check both registries.
+  After a release, check both registries. CI now checks `SHA256SUMS` on
+  every pull request ([post-mortem](post-mortems/2026-12-28-terraform-registry-refused-releases.md)).
 - 2026-12-29: a repository variable passed through `env` showed in the
   public run log. Anything that must stay private is a secret.
 - 2026-12-29: v0.4.1 and earlier were built with Go 1.25, after it stopped
-  getting security fixes. Dependabot doesn't cover the Go version itself.
+  getting security fixes. Dependabot doesn't cover the Go version itself
+  ([post-mortem](post-mortems/2026-12-29-releases-built-with-unsupported-go.md)).
