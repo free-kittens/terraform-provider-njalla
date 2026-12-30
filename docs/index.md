@@ -1,12 +1,13 @@
 ---
 page_title: "Njalla Provider"
 description: |-
-  Manage DNS records at Njalla.
+  Manage DNS records, domains, servers, VPNs and API tokens at Njalla.
 ---
 
 # Njalla Provider
 
-Manage DNS records at [Njalla](https://njal.la). Works with OpenTofu and Terraform.
+Manage DNS records, domains, servers, VPNs and API tokens at
+[Njalla](https://njal.la). Works with OpenTofu and Terraform.
 
 The provider sends nothing but your API calls to Njalla: no telemetry, no
 update checks, and it doesn't log tokens or record values. It honours
