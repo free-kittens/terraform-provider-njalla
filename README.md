@@ -157,6 +157,25 @@ Njalla refuses one. Two ways to switch, both work:
   payments and the wallet, and one-off actions such as restarting a server.
   See [Not planned](ROADMAP.md#not-planned) in the roadmap for why.
 
+## When something breaks
+
+Anyone who installs `free-kittens/njalla` from the OpenTofu or Terraform
+registry depends on it. The registries don't say who that is, so problems
+are announced here on GitHub:
+
+- **A broken release:** a pinned issue, open until a fixed version is
+  out. A published version never changes, so the fix is always a new
+  version, and the changelog says which versions were affected.
+- **A security problem:** a security advisory, as in
+  [SECURITY.md](SECURITY.md), and a `Security` entry in the changelog.
+
+To hear about fixes, choose **Watch → Custom → Releases** at the top of
+the repository: every fix comes as a release, and its notes say what was
+broken. Add **Issues** to also hear when a problem is first known.
+
+After anything that hurt, a short write-up of what happened, why, and what
+changed so it doesn't happen again goes in [post-mortems](post-mortems).
+
 ## Development
 
 Needs Go and `tofu`. `terraform` is optional.
