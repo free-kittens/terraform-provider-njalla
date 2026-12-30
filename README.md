@@ -21,7 +21,7 @@
 
 # Njalla provider for OpenTofu
 
-Manage DNS records, domain settings, VPNs and API tokens at
+Manage DNS records, domain settings, servers, VPNs and API tokens at
 [Njalla](https://njal.la) with [OpenTofu](https://opentofu.org).
 It also works with Terraform: every change is tested with both, and it is
 on both the [OpenTofu](https://search.opentofu.org/provider/free-kittens/njalla/latest)
@@ -33,8 +33,8 @@ Built with the same care for privacy as Njalla: the provider talks only to
 Njalla, sends no telemetry and never logs your token or records. See
 [Privacy](#privacy).
 
-> **Status:** v0.4.2: DNS records, domains, VPNs, API tokens and Njalla's
-> server catalog. Servers follow in v0.5.0: see the [roadmap](ROADMAP.md).
+> **Status:** v0.5.0: DNS records, domains, servers, VPNs and API tokens.
+> Next is v1.0.0, a review of names and docs: see the [roadmap](ROADMAP.md).
 
 ## Use
 
@@ -152,7 +152,6 @@ Njalla refuses one. Two ways to switch, both work:
 
 ## Known limits
 
-- Servers aren't covered yet: they come in v0.5.0.
 - Some of the API is left out on purpose: registering and renewing domains,
   payments and the wallet, and one-off actions such as restarting a server.
   See [Not planned](ROADMAP.md#not-planned) in the roadmap for why.

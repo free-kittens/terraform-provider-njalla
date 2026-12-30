@@ -1,8 +1,8 @@
 # terraform-provider-njalla
 
 An OpenTofu provider for [Njalla](https://njal.la), also tested with and
-published for Terraform: DNS records, domain settings, VPNs and API tokens,
-with servers in progress. Public, MPL-2.0, on both registries as
+published for Terraform: DNS records, domain settings, servers, VPNs and
+API tokens. Public, MPL-2.0, on both registries as
 `free-kittens/njalla`.
 
 This project follows the engineering baseline (BL-01 to BL-12) from
