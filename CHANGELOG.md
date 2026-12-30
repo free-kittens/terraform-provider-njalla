@@ -7,6 +7,21 @@ breaking change bumps the minor version.
 
 ## [Unreleased]
 
+### Added
+
+- `njalla_server` resource: a virtual server, with its name, type, operating
+  system image, SSH key, reverse DNS name and autorenew, and its IPv4 and
+  IPv6 addresses for DNS records and outputs. Creating one pays for `months`
+  from the Njalla wallet, and the plan says so. Changing `os` reinstalls the
+  server in place with reset-server, which deletes its data, and the plan
+  warns before it does. A larger `type` upgrades the server in place, which
+  moves its expiry earlier; a smaller one reinstalls it, because Njalla can
+  only downgrade that way, and the plan warns about both. Renewals are left
+  to `autorenew`. Destroying a server turns `autorenew` off and then removes
+  it; Njalla keeps a removed server in the account until its paid time runs
+  out, and the provider treats it as gone. Servers can be imported by id. A
+  private key in `ssh_key` is refused.
+
 ## [0.4.2] - 2026-12-29
 
 A security release: the provider itself is the same as in 0.4.1, built with

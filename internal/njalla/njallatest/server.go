@@ -24,7 +24,13 @@
 // on (403 "Permission denied." otherwise), get the domain appended to from
 // and to when they have none, are one per from (adding replaces), are only
 // removed by an exact from and to without any error, and are deleted when
-// mail forwarding is turned off. Anything
+// mail forwarding is turned off. Servers are made up: Njalla doesn't document what get-server returns, and
+// the shape here is the one Sighery/gonjalla reads (id, name, type, os,
+// status, expiry, autorenew, ssh_key, ips, reverse_name, os_state).
+// add-server, reset-server and remove-server answer with a task that
+// check-task reports as {"status": "running"} and then {"status": "done"};
+// a server gets its addresses when its task is done. A server that doesn't
+// exist is a 404 "not found". Anything
 // it gets wrong compared with the real API should be fixed here and covered
 // by a live acceptance test.
 package njallatest
@@ -68,6 +74,13 @@ type Server struct {
 	tokenOrder []string
 	vpnOrder   []string
 	calls      map[string]int
+	servers    map[string]*fakeServer
+	tasks      map[string]int // polls left before the task is done
+
+	// TaskPolls is how many times check-task answers that a task is still
+	// running before it is done. Servers get their addresses when their
+	// installation task is done.
+	TaskPolls int
 }
 
 // NewDomain is what get-domain returns for a domain the fake was started
@@ -86,7 +99,7 @@ func NewDomain(name string) njalla.Domain {
 // NewServer starts a fake API that accepts token and owns the given domains.
 // It is closed when the test ends.
 func NewServer(t testing.TB, token string, domains ...string) *Server {
-	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, ns: map[string][]string{}, ds: map[string][]njalla.DNSSECRecord{}, glue: map[string][]njalla.Glue{}, fwd: map[string][]njalla.Forward{}, vpns: map[string]*fakeVPN{}, tokens: map[string]*njalla.Token{}, calls: map[string]int{}}
+	s := &Server{Token: token, nextID: 1000, domains: map[string][]njalla.Record{}, info: map[string]njalla.Domain{}, ns: map[string][]string{}, ds: map[string][]njalla.DNSSECRecord{}, glue: map[string][]njalla.Glue{}, fwd: map[string][]njalla.Forward{}, vpns: map[string]*fakeVPN{}, tokens: map[string]*njalla.Token{}, calls: map[string]int{}, servers: map[string]*fakeServer{}, tasks: map[string]int{}, TaskPolls: 1}
 	for _, d := range domains {
 		s.domains[d] = nil
 		s.info[d] = NewDomain(d)
@@ -149,6 +162,18 @@ func (s *Server) Calls() map[string]int {
 	return out
 }
 
+// Servers returns copies of the servers in the account.
+func (s *Server) Servers() []njalla.Server {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]njalla.Server, 0, len(s.servers))
+	for _, f := range s.servers {
+		out = append(out, s.serverView(f))
+	}
+	slices.SortFunc(out, func(a, b njalla.Server) int { return strings.Compare(a.ID, b.ID) })
+	return out
+}
+
 // Records returns a copy of a domain's records.
 func (s *Server) Records(domain string) []njalla.Record {
 	s.mu.Lock()
@@ -188,6 +213,11 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.calls[req.Method]++
+
+	if strings.HasSuffix(req.Method, "-server") || req.Method == "list-servers" || req.Method == "check-task" {
+		s.handleServer(w, req)
+		return
+	}
 
 	switch req.Method {
 	case "list-tokens", "add-token", "edit-token", "remove-token":

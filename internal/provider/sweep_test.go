@@ -19,7 +19,8 @@ func TestMain(m *testing.M) {
 // The sweeper removes records that a failed real-API test run left behind on
 // the test domain. It only ever touches records the tests create: names
 // starting with "tfacc-" or "_tfacc-", or a TXT record at "@" whose content
-// starts with "tfacc-", and glue records named "tfacc-...". Run it with
+// starts with "tfacc-", glue records named "tfacc-...", and, with NJALLA_TEST_SERVERS=1,
+// servers named "tfacc-...". Run it with
 // `make sweep`.
 func init() {
 	resource.AddTestSweepers("njalla_record", &resource.Sweeper{
@@ -38,6 +39,39 @@ func init() {
 		Name: "njalla_glue_record",
 		F:    sweepGlue,
 	})
+	resource.AddTestSweepers("njalla_server", &resource.Sweeper{
+		Name: "njalla_server",
+		F:    sweepServers,
+	})
+}
+
+// sweepServers removes servers the tests made: names starting with tfacc-.
+// Like the server tests, it only runs with NJALLA_TEST_SERVERS=1, and the
+// token needs list-servers and remove-server.
+func sweepServers(_ string) error {
+	if os.Getenv(envTestServers) != "1" {
+		return nil
+	}
+	token := os.Getenv(envToken)
+	if token == "" {
+		return fmt.Errorf("sweeping needs %s", envToken)
+	}
+	ctx := context.Background()
+	c := liveClient(token)
+	list, err := c.ListServers(ctx)
+	if err != nil {
+		return err
+	}
+	for _, s := range list {
+		if !strings.HasPrefix(s.Name, "tfacc-") {
+			continue
+		}
+		if _, err := c.RemoveServer(ctx, s.ID); err != nil {
+			return fmt.Errorf("removing server %s: %w", s.ID, err)
+		}
+		fmt.Printf("removed server %s (%s)\n", s.Name, s.ID)
+	}
+	return nil
 }
 
 // sweepGlue removes glue records the tests made: names starting with tfacc-.

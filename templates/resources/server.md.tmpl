@@ -1,0 +1,73 @@
+---
+page_title: "{{ .Name }} {{ .Type }} - {{ .RenderedProviderName }}"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{ .Name }} ({{ .Type }})
+
+{{ .Description | trimspace }}
+
+## Example
+
+{{ tffile "examples/resources/njalla_server/resource.tf" }}
+
+## Money
+
+Creating a server orders it from Njalla and pays for `months` (1 by
+default) from your Njalla wallet, so the wallet needs enough credit. The
+plan warns before it does. The provider never renews a server: set
+`autorenew = true` and Njalla renews it from the wallet when it expires.
+Destroying a server removes it, and Njalla doesn't refund the time left.
+Njalla keeps a removed server in your account, marked as removed, until its
+paid time runs out, and it can be renewed in the Njalla panel until then.
+The provider turns `autorenew` off before it removes a server, so Njalla
+doesn't renew one you destroyed. To the provider, a removed server is gone:
+a refresh drops it from the state, and the next plan orders a new one.
+
+`lifecycle { prevent_destroy = true }` stops a plan that would destroy it.
+
+## Changes
+
+- `name`, `ssh_key`, `reverse_name` and `autorenew` change the server in
+  place, with Njalla's edit-server.
+- A larger `type` upgrades the server in place, with edit-server. Nothing
+  is paid then: the time already paid for is spent faster, so the server's
+  `expiry` moves earlier. A larger disk only shows after the server is
+  restarted. The plan warns before an upgrade.
+- A smaller `type` reinstalls the server with reset-server, because Njalla
+  can only downgrade a server that way. **Everything on its disk is
+  deleted.** The server keeps its id and addresses, and its `expiry` moves
+  later. The plan warns before it does.
+- `os` reinstalls the server in place, with Njalla's reset-server. The
+  server and its id are kept and not paid for again, but **everything on its
+  disk is deleted**. The plan warns before it does.
+- `months` is only used when the server is created.
+
+Creating, reinstalling and destroying wait for Njalla to finish, up to 20
+minutes. If a new server has no address by then, the apply still succeeds
+with a warning, and the next refresh reads the addresses. The server is not
+marked for replacement, so it isn't bought twice.
+
+## SSH key
+
+`ssh_key` is the public key Njalla installs for root when it installs the
+operating system. It is not secret and is shown in plans. A private key is
+refused at plan time. Whether Njalla changes the keys on a running server
+when `ssh_key` changes isn't documented, so manage keys on the server itself
+after it is installed.
+
+## Addresses
+
+`ipv4_address` and `ipv6_address` are the server's first IPv4 and IPv6
+address, ready for `njalla_record` resources and outputs. `ips` lists all of
+them.
+
+## Import
+
+{{ tffile "examples/resources/njalla_server/import.tf" }}
+
+Or on the command line: `tofu import njalla_server.irc 0123456789abcdef`.
+`months` is not read back, so leave it out after an import.
+
+{{ .SchemaMarkdown | trimspace }}
