@@ -2,8 +2,9 @@
 # testing. Started by hand, and weekly so API changes are noticed.
 #
 # Needs a GitHub environment named "acceptance" with:
-#   secret   NJALLA_API_TOKEN    a token limited to the test domain
-#   variable NJALLA_TEST_DOMAIN  the test domain
+#   secret NJALLA_API_TOKEN    a token limited to the test domain
+#   secret NJALLA_TEST_DOMAIN  the test domain
+# Both are secrets: the run logs are public, and GitHub masks only secrets.
 name: acceptance
 
 on:
@@ -36,7 +37,7 @@ jobs:
     env:
       TF_ACC: "1"
       NJALLA_API_TOKEN: ${{ secrets.NJALLA_API_TOKEN }}
-      NJALLA_TEST_DOMAIN: ${{ vars.NJALLA_TEST_DOMAIN }}
+      NJALLA_TEST_DOMAIN: ${{ secrets.NJALLA_TEST_DOMAIN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
