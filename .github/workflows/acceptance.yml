@@ -23,7 +23,10 @@ jobs:
   acceptance:
     name: ${{ matrix.cli }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The tests get 60 minutes (go test -timeout): DNSSEC and name server
+    # changes take minutes each when Njalla is slow. The rest is setup and
+    # the sweep.
+    timeout-minutes: 75
     environment: acceptance
     strategy:
       fail-fast: false
@@ -57,7 +60,7 @@ jobs:
           else
             export TF_ACC_TERRAFORM_PATH="$(command -v terraform)"
           fi
-          go test ./internal/provider/ -count=1 -v -timeout 30m
+          go test ./internal/provider/ -count=1 -v -timeout 60m
       - name: Remove leftover test records
         if: always()
         run: go test ./internal/provider/ -v -sweep=all -count=1
