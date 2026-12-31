@@ -94,7 +94,9 @@ Some things are outside the provider's control:
   [encrypt state](https://opentofu.org/docs/language/state/encryption/) at rest.
   The API token is never written to state.
 - **Downloads go through GitHub.** The registries serve the provider's
-  releases from GitHub.
+  releases from GitHub. To install it from a folder of your own instead,
+  with no registry, local encrypted state and the API over Tor, see
+  [Without third parties](docs/guides/without-third-parties.md).
 - **Your CLI may make its own calls.** For example, Terraform contacts
   HashiCorp's checkpoint service unless `CHECKPOINT_DISABLE` is set.
 

@@ -1,0 +1,11 @@
+# OpenTofu's CLI configuration: point TF_CLI_CONFIG_FILE at this file.
+#
+# Providers are installed only from the folder below. There is no `direct`
+# block, so OpenTofu never asks a registry, and a provider that isn't in the
+# folder isn't installed at all.
+provider_installation {
+  filesystem_mirror {
+    path    = "/srv/opentofu/providers"
+    include = ["registry.opentofu.org/free-kittens/njalla"]
+  }
+}

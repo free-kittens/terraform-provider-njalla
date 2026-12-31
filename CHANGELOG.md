@@ -7,6 +7,13 @@ breaking change bumps the minor version.
 
 ## [Unreleased]
 
+### Added
+
+- A guide, "Without third parties", with a tested example: the provider
+  installed from a local folder, checked against its signature or built from
+  source with no network, no registry, the state kept locally and encrypted,
+  and the API over Tor.
+
 ## [0.5.0] - 2026-12-30
 
 ### Added
