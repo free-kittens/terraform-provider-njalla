@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 
 	"github.com/free-kittens/terraform-provider-njalla/internal/njalla"
+	"github.com/free-kittens/terraform-provider-njalla/internal/njalla/njallatest"
 )
 
 func TestMain(m *testing.M) {
@@ -19,8 +21,8 @@ func TestMain(m *testing.M) {
 // The sweeper removes records that a failed real-API test run left behind on
 // the test domain. It only ever touches records the tests create: names
 // starting with "tfacc-" or "_tfacc-", or a TXT record at "@" whose content
-// starts with "tfacc-", glue records named "tfacc-...", and, with NJALLA_TEST_SERVERS=1,
-// servers named "tfacc-...". Run it with
+// starts with "tfacc-", glue records and email forwards named "tfacc-...", and,
+// with NJALLA_TEST_SERVERS=1, servers named "tfacc-...". Run it with
 // `make sweep`.
 func init() {
 	resource.AddTestSweepers("njalla_record", &resource.Sweeper{
@@ -38,6 +40,10 @@ func init() {
 	resource.AddTestSweepers("njalla_glue_record", &resource.Sweeper{
 		Name: "njalla_glue_record",
 		F:    sweepGlue,
+	})
+	resource.AddTestSweepers("njalla_email_forward", &resource.Sweeper{
+		Name: "njalla_email_forward",
+		F:    sweepForwards,
 	})
 	resource.AddTestSweepers("njalla_server", &resource.Sweeper{
 		Name: "njalla_server",
@@ -96,6 +102,81 @@ func sweepGlue(_ string) error {
 		fmt.Printf("removed glue %s\n", g.Name)
 	}
 	return nil
+}
+
+// sweepForwards removes email forwards the tests made: local parts starting
+// with tfacc-. With mail forwarding off, Njalla refuses to list forwards, and
+// there are none to remove.
+func sweepForwards(_ string) error {
+	token, domain := os.Getenv(envToken), os.Getenv("NJALLA_TEST_DOMAIN")
+	if token == "" || domain == "" {
+		return fmt.Errorf("sweeping needs %s and NJALLA_TEST_DOMAIN", envToken)
+	}
+	ctx := context.Background()
+	c := liveClient(token)
+	list, err := c.ListForwards(ctx, domain)
+	if njalla.IsPermissionDenied(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, f := range list {
+		if !strings.HasPrefix(f.LocalPart(), "tfacc-") {
+			continue
+		}
+		// Njalla only removes an exact match of from and to.
+		if err := c.RemoveForward(ctx, domain, f.LocalPart(), f.To); err != nil {
+			return fmt.Errorf("removing forward %s: %w", f.From, err)
+		}
+		fmt.Printf("removed forward %s\n", f.LocalPart())
+	}
+	return nil
+}
+
+func TestSweepForwards(t *testing.T) {
+	const domain = "example.com"
+	fake := njallatest.NewServer(t, "test-token", domain)
+	t.Setenv(envToken, fake.Token)
+	t.Setenv(envEndpoint, fake.URL)
+	t.Setenv("NJALLA_TEST_DOMAIN", domain)
+	ctx := context.Background()
+	c := liveClient(fake.Token)
+
+	// Mail forwarding off: nothing to list, nothing to remove.
+	if err := sweepForwards(""); err != nil {
+		t.Fatalf("sweeping with forwarding off: %v", err)
+	}
+
+	on := true
+	if _, err := c.EditDomain(ctx, domain, njalla.DomainChanges{MailForwarding: &on}); err != nil {
+		t.Fatal(err)
+	}
+	for local, to := range map[string]string{
+		"tfacc-123":   "tfacc-1@example.org",
+		"tfacc-456":   "someone@example.org",
+		"info":        "tfacc-2@example.org",
+		"mytfacc-789": "someone@example.org",
+	} {
+		if _, err := c.AddForward(ctx, domain, local, to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := sweepForwards(""); err != nil {
+		t.Fatal(err)
+	}
+	list, err := c.ListForwards(ctx, domain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var left []string
+	for _, f := range list {
+		left = append(left, f.LocalPart())
+	}
+	slices.Sort(left)
+	if want := []string{"info", "mytfacc-789"}; !slices.Equal(left, want) {
+		t.Fatalf("forwards left: %v, want %v", left, want)
+	}
 }
 
 // isTestRecord reports whether a record was made by the tests.
