@@ -127,6 +127,9 @@ details; this file is what a newcomer would get wrong without them.
   every pull request ([post-mortem](post-mortems/2026-12-28-terraform-registry-refused-releases.md)).
 - 2026-12-29: a repository variable passed through `env` showed in the
   public run log. Anything that must stay private is a secret.
+- 2026-12-31: the test domain, an `acceptance` environment variable, was
+  in every real-API run log. It is a secret now, and CI fails a workflow
+  that reads `vars.`.
 - 2026-12-29: v0.4.1 and earlier were built with Go 1.25, after it stopped
   getting security fixes. Dependabot doesn't cover the Go version itself
   ([post-mortem](post-mortems/2026-12-29-releases-built-with-unsupported-go.md)).

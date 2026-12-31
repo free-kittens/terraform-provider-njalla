@@ -26,6 +26,10 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
+      # The run logs are public, and GitHub prints a step's environment,
+      # masking only secrets. A value worth keeping out of them is a secret.
+      - name: Workflows read no variables
+        run: "! grep -rn 'vars\\.' .github/workflows"
       - name: go.mod is tidy
         run: go mod tidy -diff
       - name: GoReleaser config is valid
