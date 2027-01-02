@@ -11,9 +11,9 @@ A Njalla API token, limited to what it needs, for example a token for ACME DNS c
 ## Example
 
 ```terraform
-# A token for ACME DNS challenges, such as certbot or lego: it may only add,
-# remove and list TXT records under _acme-challenge on one domain, and only
-# from the machine that renews the certificates.
+# A token for an ACME client such as lego: it may only add, remove and list
+# TXT records under _acme-challenge on one domain, and only from the machine
+# that renews the certificates. acme.sh also needs "get-domain".
 resource "njalla_api_token" "acme" {
   name             = "acme for example.com"
   allowed_ips      = ["203.0.113.7"]
@@ -28,6 +28,9 @@ output "acme_token" {
   sensitive = true
 }
 ```
+
+The guide [A token for ACME certificates](../guides/acme-token.md) shows how to
+get the key to the server and use it.
 
 ## Limits that Njalla drops
 

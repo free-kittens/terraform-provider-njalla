@@ -21,6 +21,17 @@ over Tor (below).
 Create the token in the Njalla panel's settings, limited to the domains and
 API calls you need.
 
+## Guides
+
+- [Getting started](guides/getting-started.md): a first record, then the ones
+  you already have.
+- [A domain, a server and its DNS](guides/complete-setup.md): a complete
+  example.
+- [A token for ACME certificates](guides/acme-token.md): a token that can do
+  one job only.
+- [Moving from Sighery/njalla](guides/moving-from-sighery.md)
+- [Without third parties](guides/without-third-parties.md)
+
 ## Over Tor
 
 Njalla's API is also on its onion service. Using it hides your IP address
@@ -44,7 +55,8 @@ HTTPS_PROXY=socks5h://127.0.0.1:9050 tofu plan
   DNS, which shows that you use Njalla's onion service.
 - Tor is slower. The first call waits for Tor to build a circuit, and a busy
   network can make calls take several seconds. The provider gives up on a
-  call after 60 seconds.
+  call after 60 seconds, or three minutes for changes to name servers and
+  glue records.
 - The CLI still downloads providers and modules directly. Set `HTTPS_PROXY`
   for `tofu init` too if that should go over Tor.
 

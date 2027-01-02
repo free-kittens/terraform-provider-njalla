@@ -91,7 +91,9 @@ by one instead. It refused v0.3.0 and v0.4.0, from before that change.
    version and date, for example `## [0.1.0] - 2026-12-23`, and put a new,
    empty `## [Unreleased]` above it. At the bottom, point `[Unreleased]` at
    the new tag and add a compare link for the version. That section becomes
-   the release notes; the workflow stops if there isn't one.
+   the release notes; the workflow stops if there isn't one. Change the
+   version in the README, the roadmap, and the guides and their examples
+   too, then run `make docs`.
 4. After it is merged, tag `main` and push the tag:
 
    ```shell
