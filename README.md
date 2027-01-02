@@ -66,10 +66,15 @@ tofu init      # or: terraform init
 tofu plan      # or: terraform plan
 ```
 
+New to this? [Getting started](docs/guides/getting-started.md) goes through it
+step by step, and [A domain, a server and its DNS](docs/guides/complete-setup.md)
+is a complete example.
+
 Create the token in the Njalla panel's settings. A token can be limited to
 some domains, record types and IP addresses. Give it no more than it needs.
 Further tokens, such as one for ACME challenges, can then be managed with
-the [`njalla_api_token`](docs/resources/api_token.md) resource.
+the [`njalla_api_token`](docs/resources/api_token.md) resource: see
+[A token for ACME certificates](docs/guides/acme-token.md).
 
 ## Privacy
 

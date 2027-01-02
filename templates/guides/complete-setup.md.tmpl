@@ -1,0 +1,57 @@
+---
+page_title: "A domain, a server and its DNS"
+subcategory: ""
+description: |-
+  A complete example: domain settings, a server, and the DNS records for a website and mail.
+---
+
+# A domain, a server and its DNS
+
+A complete configuration for a domain with a website on a Njalla server and
+mail somewhere else. New to the provider? Read
+[Getting started](getting-started.md) first.
+
+~> **This costs money.** Applying it orders a server, and Njalla takes a
+month's payment from your wallet. With `autorenew = true` it takes another
+payment each time the server is about to expire. Destroying the server doesn't refund the time left.
+
+## The token
+
+Limit the token to your domain, and to these API methods:
+
+| For | Methods |
+|---|---|
+| Domain settings | `get-domain`, `edit-domain` |
+| Records | `list-records`, `add-record`, `edit-record`, `remove-record` |
+| The server | `add-server`, `get-server`, `list-servers`, `edit-server`, `reset-server`, `remove-server`, `check-task` |
+
+A token can be limited to servers by id, but a server that doesn't exist yet
+has none. Without that limit, the token can change and remove every server in
+your account.
+
+## The configuration
+
+{{ tffile "examples/guides/complete-setup/main.tf" }}
+
+- The records take the server's addresses from `njalla_server.web`, so
+  OpenTofu creates the server first, and the records follow if the addresses
+  change.
+- If the domain already has records on these names, import them first, as in
+  [Getting started](getting-started.md#5-bring-in-a-record-you-already-have).
+  Otherwise you end up with two of them, or Njalla refuses the new one.
+- Your mail provider says which MX, SPF and DKIM records it needs. Migadu, used
+  here, asks for more than these.
+- Njalla installs the SSH key for root when it installs the server. Creating
+  the server can take some minutes, and `tofu output ssh` then shows how to log
+  in.
+
+## Changing it later
+
+- **A larger `type`** upgrades the server in place. **A smaller `type` or
+  another `os` reinstalls it and deletes everything on its disk.** The plan
+  warns about both: see
+  [njalla_server](../resources/server.md#changes).
+- **Removing the server** takes two steps, because `prevent_destroy` refuses
+  it: delete that line first, then run `tofu destroy`.
+- **Destroying `njalla_domain_settings`** changes nothing at Njalla. The domain
+  keeps its settings.

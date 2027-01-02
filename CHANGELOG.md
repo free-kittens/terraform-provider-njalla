@@ -7,6 +7,17 @@ breaking change bumps the minor version.
 
 ## [Unreleased]
 
+### Added
+
+- Three guides with tested examples: "Getting started", "A domain, a server and
+  its DNS", and "A token for ACME certificates".
+
+### Fixed
+
+- The `njalla_api_token` example says that acme.sh also needs `get-domain`.
+- The docs say that changes to name servers and glue records may take three
+  minutes, not one.
+
 ## [0.6.0] - 2027-01-02
 
 ### Added

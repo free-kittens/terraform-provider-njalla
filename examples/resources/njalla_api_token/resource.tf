@@ -1,6 +1,6 @@
-# A token for ACME DNS challenges, such as certbot or lego: it may only add,
-# remove and list TXT records under _acme-challenge on one domain, and only
-# from the machine that renews the certificates.
+# A token for an ACME client such as lego: it may only add, remove and list
+# TXT records under _acme-challenge on one domain, and only from the machine
+# that renews the certificates. acme.sh also needs "get-domain".
 resource "njalla_api_token" "acme" {
   name             = "acme for example.com"
   allowed_ips      = ["203.0.113.7"]
