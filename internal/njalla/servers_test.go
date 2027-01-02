@@ -32,7 +32,7 @@ func TestServerLifecycle_OnFake(t *testing.T) {
 	fake.TaskPolls = 2
 	c := fake.Client()
 	on := true
-	id, task, err := c.AddServer(ctx, njalla.NewServer{Name: "irc", Type: "njalla1", OS: "debian13", SSHKey: "ssh-ed25519 AAAA test", Months: 1, Autorenew: &on})
+	id, task, err := c.AddServer(ctx, njalla.NewServer{Name: "irc", Type: "njalla1", OS: "debian13", SSHKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGZha2Uta2V5LWZvci10ZXN0cy1vbmx5LW5vdC1yZWFs test", Months: 1, Autorenew: &on})
 	if err != nil || id == "" || task == "" {
 		t.Fatalf("add = %q, %q, %v", id, task, err)
 	}

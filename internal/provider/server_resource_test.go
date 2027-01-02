@@ -26,7 +26,7 @@ const envTestServers = "NJALLA_TEST_SERVERS"
 
 const (
 	testKey  = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGZha2Uta2V5LWZvci10ZXN0cy1vbmx5LW5vdC1yZWFs tfacc"
-	testKey2 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHNlY29uZC1mYWtlLWtleS1mb3ItdGVzdHMtb25seQ tfacc"
+	testKey2 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHNlY29uZC1mYWtlLWtleS1mb3ItdGVzdHMtb25seSEh tfacc"
 )
 
 // newServerEnv is newTestEnv for tests that create servers. On the fake,
@@ -415,6 +415,34 @@ func TestServer_Validation(t *testing.T) {
 	if env.fake != nil && env.fake.Calls()["add-server"] != 0 {
 		t.Error("a server was ordered")
 	}
+}
+
+// Njalla refuses a key that is cut off, and the apply says so. The server
+// keeps the key it had.
+func TestServer_MalformedKeyRefused(t *testing.T) {
+	env := newServerEnv(t)
+	if env.Live {
+		t.Skip("orders a real server to see an error Njalla is known to give")
+	}
+	name := acctest.RandomWithPrefix("tfacc")
+	cutOff := strings.Replace(testKey, " tfacc", "", 1)
+	cutOff = cutOff[:len(cutOff)-4] + " tfacc"
+	env.run(t, resource.TestCase{
+		CheckDestroy: env.serversGone,
+		Steps: []resource.TestStep{
+			{Config: serverConfig(name, "debian13", fmt.Sprintf("ssh_key = %q", testKey))},
+			{
+				Config:      serverConfig(name, "debian13", fmt.Sprintf("ssh_key = %q", cutOff)),
+				ExpectError: regexp.MustCompile(`valid\s+SSH\s+Key`),
+			},
+			{
+				Config: serverConfig(name, "debian13", fmt.Sprintf("ssh_key = %q", testKey)),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+			},
+		},
+	})
 }
 
 // A larger type is an in-place edit-server; a smaller one goes through

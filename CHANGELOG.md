@@ -46,6 +46,9 @@ state is upgraded by itself, and nothing is recreated.
 - The docs say that removing `ttl` from an `njalla_record` keeps the TTL the
   record has, and describe every attribute of the `njalla_records` data
   source.
+- `njalla_glue_record`: changes may take three minutes instead of one. When the
+  registry was slow, the apply failed although Njalla had added the record, and
+  the record was missing from the state.
 
 ## [0.5.0] - 2026-12-30
 

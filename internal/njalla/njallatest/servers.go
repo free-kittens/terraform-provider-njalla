@@ -1,6 +1,8 @@
 package njallatest
 
 import (
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -38,6 +40,11 @@ func (s *Server) handleServer(w http.ResponseWriter, req request) {
 			writeError(w, req.ID, 400, "invalid params: "+err.Error())
 			return
 		}
+	}
+
+	if p.SSHKey != nil && !validKey(*p.SSHKey) {
+		writeError(w, req.ID, 400, "You have to provide a valid SSH Key.")
+		return
 	}
 
 	switch req.Method {
@@ -152,6 +159,36 @@ func (s *Server) handleServer(w http.ResponseWriter, req request) {
 	default:
 		writeError(w, req.ID, 404, "Method not found")
 	}
+}
+
+// validKey reports whether key is a well-formed SSH public key: the data
+// starts with the key's type, and every part has the length it says it has.
+// Njalla refused a key that was two bytes short in edit-server (2027-01-02);
+// the fake assumes add-server and reset-server do the same. No key is fine.
+func validKey(key string) bool {
+	if key == "" {
+		return true
+	}
+	f := strings.Fields(key)
+	if len(f) < 2 {
+		return false
+	}
+	b, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(f[1], "="))
+	if err != nil {
+		return false
+	}
+	var parts []string
+	for len(b) > 0 {
+		if len(b) < 4 {
+			return false
+		}
+		n := uint64(binary.BigEndian.Uint32(b))
+		if b = b[4:]; uint64(len(b)) < n {
+			return false
+		}
+		parts, b = append(parts, string(b[:n])), b[n:]
+	}
+	return len(parts) >= 2 && parts[0] == f[0]
 }
 
 func (s *Server) newTask() string {
