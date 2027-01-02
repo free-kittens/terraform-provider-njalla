@@ -69,11 +69,15 @@ type Option func(*Client)
 // WithEndpoint overrides the API endpoint, for example to point at a test server.
 func WithEndpoint(endpoint string) Option { return func(c *Client) { c.endpoint = endpoint } }
 
-// callTimeout is how long one call may take. edit-domain waits for the
-// registry when name servers change: usually a few seconds, but more than a
-// minute was seen on 2026-12-23.
+// callTimeout is how long one call may take. Some calls wait for the
+// registry: edit-domain when name servers change, and the ones that change
+// glue records. That usually takes a few seconds, but more than a minute was
+// seen for edit-domain on 2026-12-23 and for add-glue on 2027-01-02. Giving
+// up too early is worse than waiting: Njalla had added the glue record, but
+// the provider reported an error and left it out of the state.
 func callTimeout(method string) time.Duration {
-	if method == "edit-domain" {
+	switch method {
+	case "edit-domain", "add-glue", "edit-glue", "remove-glue":
 		return 3 * time.Minute
 	}
 	return 60 * time.Second
