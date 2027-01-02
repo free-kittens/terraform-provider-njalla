@@ -40,7 +40,7 @@ Turning forwarding off also deletes the domain's email forwards.
 `nameservers = []` means Njalla's own name servers. Njalla's API accepts
 name servers but never returns them, so OpenTofu can't see a change made in
 the Njalla panel: the state keeps what was last set. Leave `nameservers` out
-to not manage them at all.
+to not manage them at all. Their order makes no difference.
 
 A name server change waits for the registry. It usually takes a few
 seconds, but can take minutes, and Njalla sometimes gives up with
@@ -71,14 +71,14 @@ Name servers can't be imported, since Njalla doesn't return them.
 
 ### Required
 
-- `domain` (String) The domain, for example `example.com`. It must already be in your account.
+- `domain` (String) The domain, for example `example.com`. Case and a trailing dot are ignored. It must already be in your account.
 
 ### Optional
 
 - `dnssec` (Boolean) Whether Njalla signs the domain with DNSSEC.
 - `locked` (Boolean) Whether the domain is locked against transfers. Not every TLD supports a lock.
 - `mail_forwarding` (Boolean) Njalla's email forwarding. **Turning it on replaces the domain's MX records on `@` and its A record on `mail` with Njalla's own**, and turning it off removes those again, leaving no MX record.
-- `nameservers` (List of String) Custom name servers, or an empty list for Njalla's own. Case and a trailing dot are ignored. Njalla's API doesn't return the name servers, so changes made outside OpenTofu are not detected: the state keeps what was last set. Leave it out to not manage them at all.
+- `nameservers` (Set of String) Custom name servers, or an empty set (`[]`) for Njalla's own. Their order, case and a trailing dot are ignored. Njalla's API doesn't return the name servers, so changes made outside OpenTofu are not detected: the state keeps what was last set. Leave it out to not manage them at all.
 
 ### Read-Only
 

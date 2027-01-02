@@ -35,7 +35,7 @@ func TestOnionEndpoint_CLI(t *testing.T) {
 	if err := os.MkdirAll(work, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	build := exec.Command("go", "build", "-o", filepath.Join(bin, "terraform-provider-njalla"), ".")
+	build := exec.Command("go", "build", "-o", filepath.Join(bin, exe("terraform-provider-njalla")), ".")
 	build.Dir = filepath.Join("..", "..")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("building the provider: %v\n%s", err, out)

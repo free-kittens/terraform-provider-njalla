@@ -34,5 +34,4 @@ check "server_type_offered" {
 
 ### Read-Only
 
-- `id` (String) Always `server_types`.
 - `types` (List of String) The server type names, in the order Njalla returns them.

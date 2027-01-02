@@ -31,7 +31,6 @@ output "dnssec_tlds" {
 
 ### Read-Only
 
-- `id` (String) Always `tlds`.
 - `tlds` (Attributes Map) The TLDs, keyed by name without the leading dot and in lower case: `data.njalla_tlds.all.tlds["fyi"]`. (see [below for nested schema](#nestedatt--tlds))
 
 <a id="nestedatt--tlds"></a>

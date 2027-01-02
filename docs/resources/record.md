@@ -119,7 +119,7 @@ Njalla refuses one. Two ways to switch, both work:
 
 ### Required
 
-- `domain` (String) The domain the record belongs to, for example `example.com`. Changing it replaces the record.
+- `domain` (String) The domain the record belongs to, for example `example.com`. Case and a trailing dot are ignored. Changing it replaces the record.
 - `name` (String) Name relative to the domain. Use `@` for the domain itself; an empty name is refused.
 - `type` (String) Record type: A, AAAA, ANAME, CAA, CNAME, DS, Dynamic, HTTPS, MX, NAPTR, NS, PTR, SRV, SSHFP, SVCB, TLSA, TXT. Changing it edits the record in place, so the name is never without a record. The exception is changing a record into `Dynamic`, which Njalla only allows for new records: that replaces it.
 
@@ -131,7 +131,7 @@ Njalla refuses one. Two ways to switch, both work:
 - `ssh_algorithm` (Number) SSHFP algorithm: 1 RSA, 2 DSA, 3 ECDSA, 4 Ed25519, 5 XMSS. Required for SSHFP.
 - `ssh_type` (Number) SSHFP fingerprint type: 1 SHA-1, 2 SHA-256. Required for SSHFP.
 - `target` (String) Target. Required for HTTPS and SVCB.
-- `ttl` (Number) Time to live in seconds. Any value is accepted. When it is not set, Njalla uses 10800 (3 hours).
+- `ttl` (Number) Time to live in seconds. Any value is accepted. When it is not set, a new record gets Njalla's default, 10800 (3 hours). Removing it later keeps the TTL the record has.
 - `weight` (Number) Weight. Required for SRV.
 
 ### Read-Only

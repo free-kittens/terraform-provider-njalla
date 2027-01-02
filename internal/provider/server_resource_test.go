@@ -254,6 +254,37 @@ func (e *testEnv) fakeCalls(want map[string]int) resource.TestCheckFunc {
 	}
 }
 
+// Renewing costs money, so it's off unless the configuration says so: for a
+// new server the plan shows it, and taking autorenew out of the
+// configuration turns it off at Njalla.
+func TestServer_AutorenewDefaultsToOff(t *testing.T) {
+	env := newServerEnv(t)
+	name := acctest.RandomWithPrefix("tfacc")
+	autorenewIs := func(want bool) resource.TestCheckFunc {
+		return env.serverAt(func(s *njalla.Server) error {
+			if s.Autorenew != want {
+				return fmt.Errorf("autorenew at Njalla is %t, want %t", s.Autorenew, want)
+			}
+			return nil
+		})
+	}
+	planned := func(a plancheck.ResourceActionType) resource.ConfigPlanChecks {
+		return resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+			plancheck.ExpectResourceAction("njalla_server.test", a),
+			plancheck.ExpectKnownValue("njalla_server.test", tfjsonpath.New("autorenew"), knownvalue.Bool(false)),
+		}}
+	}
+	left := serverConfig(name, "debian13", "")
+	env.run(t, resource.TestCase{
+		CheckDestroy: env.serversGone,
+		Steps: []resource.TestStep{
+			{Config: left, ConfigPlanChecks: planned(plancheck.ResourceActionCreate), Check: autorenewIs(false)},
+			{Config: serverConfig(name, "debian13", "autorenew = true"), Check: autorenewIs(true)},
+			{Config: left, ConfigPlanChecks: planned(plancheck.ResourceActionUpdate), Check: autorenewIs(false)},
+		},
+	})
+}
+
 // A server deleted outside OpenTofu is planned again.
 func TestServer_DeletedOutside(t *testing.T) {
 	env := newServerEnv(t)

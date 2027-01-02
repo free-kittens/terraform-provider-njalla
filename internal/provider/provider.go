@@ -44,7 +44,7 @@ func (p *njallaProvider) Metadata(_ context.Context, _ provider.MetadataRequest,
 
 func (p *njallaProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manage DNS records at Njalla.",
+		Description: "Manage DNS records, domains, servers, VPNs and API tokens at Njalla.",
 		Attributes: map[string]schema.Attribute{
 			"api_token": schema.StringAttribute{
 				Description: "Njalla API token. Can also be set with the `" + envToken + "` environment variable, which keeps it out of your code.",

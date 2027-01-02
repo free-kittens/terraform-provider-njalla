@@ -18,7 +18,6 @@ func NewTLDsDataSource() datasource.DataSource { return &tldsDataSource{} }
 type tldsDataSource struct{ client *njalla.Client }
 
 type tldsModel struct {
-	ID   types.String        `tfsdk:"id"`
 	TLDs map[string]tldModel `tfsdk:"tlds"`
 }
 
@@ -38,7 +37,6 @@ func (d *tldsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, r
 		Description: "The top-level domains you can register at Njalla, with their price and DNSSEC support. " +
 			"The list only has TLDs open for new registrations: a TLD Njalla still manages for existing domains can be missing.",
 		Attributes: map[string]schema.Attribute{
-			"id": schema.StringAttribute{Computed: true, Description: "Always `tlds`."},
 			"tlds": schema.MapNestedAttribute{
 				Computed: true,
 				Description: "The TLDs, keyed by name without the leading dot and in lower case: " +
@@ -70,7 +68,7 @@ func (d *tldsDataSource) Read(ctx context.Context, _ datasource.ReadRequest, res
 		resp.Diagnostics.AddError("Listing Njalla TLDs failed", err.Error())
 		return
 	}
-	state := tldsModel{ID: types.StringValue("tlds"), TLDs: make(map[string]tldModel, len(tlds))}
+	state := tldsModel{TLDs: make(map[string]tldModel, len(tlds))}
 	for name, t := range tlds {
 		state.TLDs[name] = tldModel{
 			Price:    types.Float64Value(t.Price),

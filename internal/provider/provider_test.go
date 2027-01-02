@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"runtime"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
@@ -17,6 +18,15 @@ import (
 
 var protoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServer, error){
 	"njalla": providerserver.NewProtocol6WithError(New("test")()),
+}
+
+// exe is the file name of a program a test builds: the CLI only finds a
+// provider on Windows if it ends in .exe.
+func exe(name string) string {
+	if runtime.GOOS == "windows" {
+		return name + ".exe"
+	}
+	return name
 }
 
 // testEnv is where a test's records live. By default that is an in-memory

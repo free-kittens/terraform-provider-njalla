@@ -19,7 +19,7 @@ var (
 // Njalla: njalla_server_types or njalla_server_images.
 type serverListDataSource struct {
 	client      *njalla.Client
-	name        string // the type name after the provider's, and the id
+	name        string // the type name after the provider's
 	attr        string // the list attribute
 	description string
 	attrDesc    string
@@ -57,7 +57,6 @@ func (d *serverListDataSource) Schema(_ context.Context, _ datasource.SchemaRequ
 	resp.Schema = schema.Schema{
 		Description: d.description,
 		Attributes: map[string]schema.Attribute{
-			"id":   schema.StringAttribute{Computed: true, Description: "Always `" + d.name + "`."},
 			d.attr: schema.ListAttribute{Computed: true, ElementType: types.StringType, Description: d.attrDesc},
 		},
 	}
@@ -78,6 +77,5 @@ func (d *serverListDataSource) Read(ctx context.Context, _ datasource.ReadReques
 	}
 	list, diags := types.ListValueFrom(ctx, types.StringType, names)
 	resp.Diagnostics.Append(diags...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), d.name)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(d.attr), list)...)
 }

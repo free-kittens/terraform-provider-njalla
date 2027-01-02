@@ -84,7 +84,7 @@ The ids are in the Njalla panel under DNSSEC.
 ### Required
 
 - `algorithm` (Number) The key's DNSSEC algorithm number, for example `13` for ECDSA P-256 with SHA-256.
-- `domain` (String) The domain, for example `example.com`.
+- `domain` (String) The domain, for example `example.com`. Case and a trailing dot are ignored.
 
 ### Optional
 

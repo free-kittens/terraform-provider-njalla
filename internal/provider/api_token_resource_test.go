@@ -74,8 +74,8 @@ func (e *testEnv) noTokens(prefix string) func(*terraform.State) error {
 func tokenConfig(comment, body string) string {
 	return fmt.Sprintf(`
 resource "njalla_api_token" "test" {
-  comment = %q
-  from    = %s
+  name        = %q
+  allowed_ips = %s
   %s
 }
 `, comment, testTokenFrom, body)
@@ -198,14 +198,14 @@ func TestAPIToken_Validation(t *testing.T) {
 			})
 		})
 	}
-	t.Run("from not an address", func(t *testing.T) {
+	t.Run("allowed_ips not an address", func(t *testing.T) {
 		env.run(t, resource.TestCase{
 			CheckDestroy: func(*terraform.State) error { return nil },
 			Steps: []resource.TestStep{{
 				Config: `
 resource "njalla_api_token" "test" {
-  comment         = "tfacc-v"
-  from            = ["my laptop"]
+  name            = "tfacc-v"
+  allowed_ips     = ["my laptop"]
   allowed_methods = ["get-tlds"]
 }`,
 				PlanOnly:    true,

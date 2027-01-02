@@ -116,7 +116,7 @@ func testSigheryMigration(t *testing.T, cli, mode string) {
 		t.Fatal(err)
 	}
 	for out, pkg := range map[string]string{bin: ".", oldBin: "./internal/sigherystub"} {
-		build := exec.Command("go", "build", "-o", filepath.Join(out, "terraform-provider-njalla"), pkg)
+		build := exec.Command("go", "build", "-o", filepath.Join(out, exe("terraform-provider-njalla")), pkg)
 		build.Dir = filepath.Join("..", "..")
 		if out, err := build.CombinedOutput(); err != nil {
 			t.Fatalf("building %s: %v\n%s", pkg, err, out)

@@ -19,10 +19,8 @@ data "njalla_server_types" "all" {}
 data "njalla_server_images" "all" {}
 `,
 			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr("data.njalla_server_types.all", "id", "server_types"),
 				resource.TestMatchResourceAttr("data.njalla_server_types.all", "types.#", regexp.MustCompile(`^[1-9]`)),
 				resource.TestMatchResourceAttr("data.njalla_server_types.all", "types.0", name),
-				resource.TestCheckResourceAttr("data.njalla_server_images.all", "id", "server_images"),
 				resource.TestMatchResourceAttr("data.njalla_server_images.all", "images.#", regexp.MustCompile(`^[1-9]`)),
 				resource.TestMatchResourceAttr("data.njalla_server_images.all", "images.0", name),
 				resource.TestCheckTypeSetElemAttr("data.njalla_server_images.all", "images.*", "empty"),

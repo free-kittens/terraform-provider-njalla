@@ -62,8 +62,8 @@ func (r *emailForwardResource) Schema(_ context.Context, _ resource.SchemaReques
 			},
 			"domain": schema.StringAttribute{
 				Required:      true,
-				Description:   "The domain, for example `example.com`.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Description:   "The domain, for example `example.com`. Case and a trailing dot are ignored.",
+				PlanModifiers: []planmodifier.String{sameHostname{}, stringplanmodifier.RequiresReplace()},
 			},
 			"from": schema.StringAttribute{
 				Required: true,

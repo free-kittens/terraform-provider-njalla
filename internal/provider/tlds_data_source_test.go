@@ -20,7 +20,6 @@ func TestTLDsDataSource(t *testing.T) {
 		Steps: []resource.TestStep{{
 			Config: `data "njalla_tlds" "all" {}`,
 			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr(key, "id", "tlds"),
 				resource.TestMatchResourceAttr(key, "tlds.%", regexp.MustCompile(`^[1-9]`)),
 				resource.TestMatchResourceAttr(key, "tlds."+tld+".price", regexp.MustCompile(`^[0-9.]+$`)),
 				resource.TestMatchResourceAttr(key, "tlds."+tld+".max_years", regexp.MustCompile(`^[1-9][0-9]*$`)),

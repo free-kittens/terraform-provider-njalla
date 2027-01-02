@@ -40,7 +40,7 @@ check "renewal" {
 ### Read-Only
 
 - `autorenew` (Boolean) Whether Njalla renews the domain automatically.
-- `dnssec_enabled` (Boolean) Whether DNSSEC is turned on.
+- `dnssec` (Boolean) Whether DNSSEC is turned on.
 - `dnssec_type` (String) The kind of DNSSEC data the registry takes, for example `dsData`.
 - `expiry` (String) When the registration runs out, as Njalla gives it, for example `2027-12-22T13:55:59Z`.
 - `id` (String) The domain name.

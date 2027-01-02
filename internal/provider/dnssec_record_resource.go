@@ -73,9 +73,9 @@ func (r *dnssecRecordResource) Schema(_ context.Context, _ resource.SchemaReques
 			},
 			"domain": schema.StringAttribute{
 				Required:      true,
-				Description:   "The domain, for example `example.com`.",
+				Description:   "The domain, for example `example.com`. Case and a trailing dot are ignored.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
-				PlanModifiers: replaceStr,
+				PlanModifiers: append([]planmodifier.String{sameHostname{}}, replaceStr...),
 			},
 			"algorithm": schema.Int64Attribute{
 				Required:      true,
@@ -253,7 +253,7 @@ func (r *dnssecRecordResource) ImportState(ctx context.Context, req resource.Imp
 		resp.Diagnostics.AddError("Invalid import id", fmt.Sprintf("Expected <domain>/<id>, got %q. The ids are in list-dnssec or the Njalla panel.", req.ID))
 		return
 	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("domain"), domain)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("domain"), normalizeHostname(domain))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 }
 

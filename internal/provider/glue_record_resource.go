@@ -22,6 +22,7 @@ var (
 	_ resource.ResourceWithConfigure      = (*glueRecordResource)(nil)
 	_ resource.ResourceWithImportState    = (*glueRecordResource)(nil)
 	_ resource.ResourceWithValidateConfig = (*glueRecordResource)(nil)
+	_ resource.ResourceWithUpgradeState   = (*glueRecordResource)(nil)
 )
 
 // NewGlueRecordResource returns the njalla_glue_record resource.
@@ -30,11 +31,11 @@ func NewGlueRecordResource() resource.Resource { return &glueRecordResource{} }
 type glueRecordResource struct{ client *njalla.Client }
 
 type glueRecordModel struct {
-	ID       types.String `tfsdk:"id"`
-	Domain   types.String `tfsdk:"domain"`
-	Name     types.String `tfsdk:"name"`
-	Address4 types.String `tfsdk:"address4"`
-	Address6 types.String `tfsdk:"address6"`
+	ID     types.String `tfsdk:"id"`
+	Domain types.String `tfsdk:"domain"`
+	Name   types.String `tfsdk:"name"`
+	IPv4   types.String `tfsdk:"ipv4_address"`
+	IPv6   types.String `tfsdk:"ipv6_address"`
 }
 
 // glueNameRE is one or more lower-case host name labels. Njalla stores the
@@ -47,6 +48,7 @@ func (r *glueRecordResource) Metadata(_ context.Context, req resource.MetadataRe
 
 func (r *glueRecordResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version: 1,
 		Description: "A glue record: the addresses the registry publishes for a name server inside the domain, such as " +
 			"`ns1.example.com` when `example.com` uses it as a name server. Njalla doesn't create DNS records for glue, " +
 			"so add an `njalla_record` too if the name should resolve in your own zone.",
@@ -58,8 +60,8 @@ func (r *glueRecordResource) Schema(_ context.Context, _ resource.SchemaRequest,
 			},
 			"domain": schema.StringAttribute{
 				Required:      true,
-				Description:   "The domain, for example `example.com`.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Description:   "The domain, for example `example.com`. Case and a trailing dot are ignored.",
+				PlanModifiers: []planmodifier.String{sameHostname{}, stringplanmodifier.RequiresReplace()},
 			},
 			"name": schema.StringAttribute{
 				Required: true,
@@ -70,19 +72,27 @@ func (r *glueRecordResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
-			"address4": schema.StringAttribute{
+			"ipv4_address": schema.StringAttribute{
 				Optional:      true,
-				Description:   "The name server's IPv4 address. Set this, `address6`, or both.",
+				Description:   "The name server's IPv4 address. Set this, `ipv6_address`, or both.",
 				Validators:    []validator.String{ipValidator{v4: true}},
 				PlanModifiers: []planmodifier.String{sameIP{}},
 			},
-			"address6": schema.StringAttribute{
+			"ipv6_address": schema.StringAttribute{
 				Optional:      true,
-				Description:   "The name server's IPv6 address. Set this, `address4`, or both.",
+				Description:   "The name server's IPv6 address. Set this, `ipv4_address`, or both.",
 				Validators:    []validator.String{ipValidator{v4: false}},
 				PlanModifiers: []planmodifier.String{sameIP{}},
 			},
 		},
+	}
+}
+
+// UpgradeState reads state written by v0.5.0 and earlier, which had
+// address4 and address6.
+func (r *glueRecordResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{
+		0: renameAttributes(map[string]string{"address4": "ipv4_address", "address6": "ipv6_address"}),
 	}
 }
 
@@ -104,8 +114,8 @@ func (r *glueRecordResource) ValidateConfig(ctx context.Context, req resource.Va
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if m.Address4.IsNull() && m.Address6.IsNull() {
-		resp.Diagnostics.AddAttributeError(path.Root("address4"), "No address", "A glue record needs address4, address6, or both.")
+	if m.IPv4.IsNull() && m.IPv6.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("ipv4_address"), "No address", "A glue record needs ipv4_address, ipv6_address, or both.")
 	}
 	if m.Name.IsUnknown() || m.Domain.IsUnknown() {
 		return
@@ -118,7 +128,7 @@ func (r *glueRecordResource) ValidateConfig(ctx context.Context, req resource.Va
 }
 
 func (m glueRecordModel) toAPI() njalla.Glue {
-	return njalla.Glue{Name: m.Name.ValueString(), Address4: m.Address4.ValueString(), Address6: m.Address6.ValueString()}
+	return njalla.Glue{Name: m.Name.ValueString(), Address4: m.IPv4.ValueString(), Address6: m.IPv6.ValueString()}
 }
 
 // Create refuses a name that already has glue: add-glue would overwrite it
@@ -165,8 +175,8 @@ func (r *glueRecordResource) Read(ctx context.Context, req resource.ReadRequest,
 		resp.State.RemoveResource(ctx)
 		return
 	}
-	state.Address4 = keepSameIP(state.Address4, g.Address4)
-	state.Address6 = keepSameIP(state.Address6, g.Address6)
+	state.IPv4 = keepSameIP(state.IPv4, g.Address4)
+	state.IPv6 = keepSameIP(state.IPv6, g.Address6)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
