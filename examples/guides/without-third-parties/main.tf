@@ -3,7 +3,7 @@ terraform {
     njalla = {
       source = "free-kittens/njalla"
       # Exactly the version in your mirror, the one you checked.
-      version = "0.5.0"
+      version = "0.6.0"
     }
   }
 
