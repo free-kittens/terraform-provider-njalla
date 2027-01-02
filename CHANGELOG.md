@@ -14,6 +14,39 @@ breaking change bumps the minor version.
   source with no network, no registry, the state kept locally and encrypted,
   and the API over Tor.
 
+### Changed
+
+The last renames before 1.0.0. Change the names in your configuration; the
+state is upgraded by itself, and nothing is recreated.
+
+- **Breaking:** `njalla_server`: `autorenew` defaults to `false`, as it does
+  for `njalla_vpn`. Before, Njalla's own setting was kept. If a server should
+  keep renewing, set `autorenew = true` before you apply: otherwise the plan
+  turns it off.
+- **Breaking:** `njalla_glue_record`: `address4` and `address6` are now
+  `ipv4_address` and `ipv6_address`, as in `njalla_server`.
+- **Breaking:** `njalla_api_token`: `comment` is now `name`, and `from` is now
+  `allowed_ips`.
+- **Breaking:** `njalla_domain` data source: `dnssec_enabled` is now `dnssec`,
+  as in `njalla_domain_settings`.
+- **Breaking:** `njalla_domain_settings`: `nameservers` is a set, so another
+  order is no change. An expression that picks one by index, such as
+  `nameservers[0]`, needs `tolist()` around it.
+
+### Removed
+
+- **Breaking:** the `id` of the `njalla_domains`, `njalla_tlds`,
+  `njalla_server_types` and `njalla_server_images` data sources, which was
+  always the same word.
+
+### Fixed
+
+- Writing a resource's `domain` in another case or with a trailing dot no
+  longer replaces the resource.
+- The docs say that removing `ttl` from an `njalla_record` keeps the TTL the
+  record has, and describe every attribute of the `njalla_records` data
+  source.
+
 ## [0.5.0] - 2026-12-30
 
 ### Added

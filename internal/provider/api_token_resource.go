@@ -25,9 +25,10 @@ import (
 )
 
 var (
-	_ resource.ResourceWithConfigure   = (*apiTokenResource)(nil)
-	_ resource.ResourceWithImportState = (*apiTokenResource)(nil)
-	_ resource.ResourceWithModifyPlan  = (*apiTokenResource)(nil)
+	_ resource.ResourceWithConfigure    = (*apiTokenResource)(nil)
+	_ resource.ResourceWithImportState  = (*apiTokenResource)(nil)
+	_ resource.ResourceWithModifyPlan   = (*apiTokenResource)(nil)
+	_ resource.ResourceWithUpgradeState = (*apiTokenResource)(nil)
 )
 
 // NewAPITokenResource returns the njalla_api_token resource.
@@ -37,8 +38,8 @@ type apiTokenResource struct{ client *njalla.Client }
 
 type apiTokenModel struct {
 	ID       types.String `tfsdk:"id"`
-	Comment  types.String `tfsdk:"comment"`
-	From     types.Set    `tfsdk:"from"`
+	Name     types.String `tfsdk:"name"`
+	IPs      types.Set    `tfsdk:"allowed_ips"`
 	Domains  types.Set    `tfsdk:"allowed_domains"`
 	Servers  types.Set    `tfsdk:"allowed_servers"`
 	Methods  types.Set    `tfsdk:"allowed_methods"`
@@ -58,17 +59,17 @@ type tokenLimit struct {
 }
 
 var tokenLimits = []tokenLimit{
-	{"from", "IP address", func(m *apiTokenModel) *types.Set { return &m.From },
+	{"allowed_ips", "IP addresses", func(m *apiTokenModel) *types.Set { return &m.IPs },
 		func(t *njalla.Token) []string { return t.From }, func(l *njalla.TokenLimits) *[]string { return &l.From }},
-	{"allowed_domains", "domain", func(m *apiTokenModel) *types.Set { return &m.Domains },
+	{"allowed_domains", "domains", func(m *apiTokenModel) *types.Set { return &m.Domains },
 		func(t *njalla.Token) []string { return t.Domains }, func(l *njalla.TokenLimits) *[]string { return &l.Domains }},
-	{"allowed_servers", "server", func(m *apiTokenModel) *types.Set { return &m.Servers },
+	{"allowed_servers", "servers", func(m *apiTokenModel) *types.Set { return &m.Servers },
 		func(t *njalla.Token) []string { return t.Servers }, func(l *njalla.TokenLimits) *[]string { return &l.Servers }},
-	{"allowed_methods", "API method", func(m *apiTokenModel) *types.Set { return &m.Methods },
+	{"allowed_methods", "API methods", func(m *apiTokenModel) *types.Set { return &m.Methods },
 		func(t *njalla.Token) []string { return t.Methods }, func(l *njalla.TokenLimits) *[]string { return &l.Methods }},
-	{"allowed_prefixes", "record name prefix", func(m *apiTokenModel) *types.Set { return &m.Prefixes },
+	{"allowed_prefixes", "record name prefixes", func(m *apiTokenModel) *types.Set { return &m.Prefixes },
 		func(t *njalla.Token) []string { return t.Prefixes }, func(l *njalla.TokenLimits) *[]string { return &l.Prefixes }},
-	{"allowed_types", "record type", func(m *apiTokenModel) *types.Set { return &m.Types },
+	{"allowed_types", "record types", func(m *apiTokenModel) *types.Set { return &m.Types },
 		func(t *njalla.Token) []string { return t.Types }, func(l *njalla.TokenLimits) *[]string { return &l.Types }},
 }
 
@@ -87,6 +88,7 @@ func limitAttr(desc string, extra ...validator.Set) schema.SetAttribute {
 
 func (r *apiTokenResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Version: 1,
 		Description: "A Njalla API token, limited to what it needs, for example a token for ACME DNS challenges. " +
 			"The token's `key` is stored in the state: keep the state private.",
 		Attributes: map[string]schema.Attribute{
@@ -95,12 +97,12 @@ func (r *apiTokenResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Description:   "A hash of the key, so the key itself never shows in plans or logs.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
-			"comment": schema.StringAttribute{
+			"name": schema.StringAttribute{
 				Required:    true,
-				Description: "A name for the token, shown in the Njalla panel. Import finds the token by it, so keep it unique.",
+				Description: "A name for the token, shown in the Njalla panel. Njalla's API calls it the comment. Import finds the token by it, so keep it unique.",
 				Validators:  []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
-			"from": limitAttr("The IP addresses or networks the token may be used from, such as `203.0.113.7` or `2001:db8::/32`.",
+			"allowed_ips": limitAttr("The IP addresses or networks the token may be used from, such as `203.0.113.7` or `2001:db8::/32`.",
 				setvalidator.ValueStringsAre(ipOrPrefixValidator{})),
 			"allowed_domains": limitAttr("The domains the token may use. They must be in your account.",
 				setvalidator.ValueStringsAre(stringvalidator.RegexMatches(domainRE, "must be a lower-case domain name without a trailing dot"))),
@@ -125,6 +127,14 @@ func (r *apiTokenResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 }
 
 var domainRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)
+
+// UpgradeState reads state written by v0.5.0 and earlier, which had comment
+// and from.
+func (r *apiTokenResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{
+		0: renameAttributes(map[string]string{"comment": "name", "from": "allowed_ips"}),
+	}
+}
 
 func (r *apiTokenResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	if req.ProviderData == nil {
@@ -165,7 +175,7 @@ func (r *apiTokenResource) ModifyPlan(ctx context.Context, req resource.ModifyPl
 	for _, l := range tokenLimits {
 		if !l.model(&state).IsNull() && l.model(&plan).IsNull() && l.attr != "allowed_methods" {
 			resp.Diagnostics.AddAttributeWarning(path.Root(l.attr), "Removing a limit widens the token",
-				fmt.Sprintf("Without %s, the token is no longer limited to particular %ss.", l.attr, l.what))
+				fmt.Sprintf("Without %s, the token is no longer limited to particular %s.", l.attr, l.what))
 		}
 	}
 }
@@ -175,8 +185,8 @@ func (r *apiTokenResource) ModifyPlan(ctx context.Context, req resource.ModifyPl
 // empty list, which is how Njalla removes it.
 func (m apiTokenModel) limits(prior *apiTokenModel) njalla.TokenLimits {
 	var l njalla.TokenLimits
-	if prior == nil || !m.Comment.Equal(prior.Comment) {
-		c := m.Comment.ValueString()
+	if prior == nil || !m.Name.Equal(prior.Name) {
+		c := m.Name.ValueString()
 		l.Comment = &c
 	}
 	for _, f := range tokenLimits {
@@ -241,7 +251,7 @@ func tokenState(t *njalla.Token) apiTokenModel {
 	sum := sha256.Sum256([]byte(t.Key))
 	m := apiTokenModel{
 		ID:      types.StringValue("sha256:" + hex.EncodeToString(sum[:8])),
-		Comment: types.StringValue(t.Comment),
+		Name:    types.StringValue(t.Comment),
 		Key:     types.StringValue(t.Key),
 		Created: optString(t.Created),
 	}
@@ -288,7 +298,7 @@ func (r *apiTokenResource) Update(ctx context.Context, req resource.UpdateReques
 			"your account without an error. The token's limits were put back as they were."
 		if back, err := r.client.EditToken(ctx, key, state.limits(&plan)); err != nil || len(state.dropped(back)) > 0 {
 			msg = fmt.Sprintf("Njalla didn't store %s, and putting the old limits back failed. Check the token %q in "+
-				"the Njalla panel now: it may have fewer limits than planned. %v", strings.Join(d, ", "), state.Comment.ValueString(), err)
+				"the Njalla panel now: it may have fewer limits than planned. %v", strings.Join(d, ", "), state.Name.ValueString(), err)
 		}
 		resp.Diagnostics.AddError("Njalla dropped some of the token's limits", msg)
 		return
@@ -307,7 +317,7 @@ func (r *apiTokenResource) Delete(ctx context.Context, req resource.DeleteReques
 	}
 }
 
-// ImportState takes the token's comment, not its key: OpenTofu shows the
+// ImportState takes the token's name, not its key: OpenTofu shows the
 // import id in its output.
 func (r *apiTokenResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	list, err := r.client.ListTokens(ctx)
@@ -323,8 +333,8 @@ func (r *apiTokenResource) ImportState(ctx context.Context, req resource.ImportS
 	}
 	if len(found) != 1 {
 		resp.Diagnostics.AddError("Token not found",
-			fmt.Sprintf("Import takes the token's comment, as shown in the Njalla panel. %d tokens have the comment %q; "+
-				"give the token a unique comment in the panel and import it again.", len(found), req.ID))
+			fmt.Sprintf("Import takes the token's name, as shown in the Njalla panel. %d tokens have the name %q; "+
+				"give the token a unique name in the panel and import it again.", len(found), req.ID))
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, tokenState(&found[0]))...)

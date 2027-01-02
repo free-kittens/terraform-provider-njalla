@@ -67,6 +67,8 @@ Creating a server orders it from Njalla and pays for `months` (1 by
 default) from your Njalla wallet, so the wallet needs enough credit. The
 plan warns before it does. The provider never renews a server: set
 `autorenew = true` and Njalla renews it from the wallet when it expires.
+`autorenew` defaults to `false`, also for a server you import: the plan shows
+it when that turns renewal off.
 Destroying a server removes it, and Njalla doesn't refund the time left.
 Njalla keeps a removed server in your account, marked as removed, until its
 paid time runs out, and it can be renewed in the Njalla panel until then.
@@ -136,7 +138,7 @@ Or on the command line: `tofu import njalla_server.irc 0123456789abcdef`.
 
 ### Optional
 
-- `autorenew` (Boolean) Whether Njalla renews the server from your wallet when it expires. Left out, Njalla's setting is kept and read.
+- `autorenew` (Boolean) Whether Njalla renews the server from your wallet when it expires. Defaults to `false`.
 - `months` (Number) How many months to pay for when the server is created, 1 to 12. Defaults to 1. Only used when the server is created: changing it later changes nothing at Njalla. The provider never renews a server; set `autorenew` for that.
 - `reverse_name` (String) The reverse DNS (PTR) name of the server's addresses, such as `irc.example.com`. Mail and IRC servers usually need one that matches their forward DNS. Left out, Njalla's setting is kept and read.
 - `ssh_key` (String) The SSH public key Njalla installs for root, in OpenSSH format (`ssh-ed25519 AAAA... comment`). It is used when the operating system is installed or reinstalled. Changing it later updates it at Njalla, but Njalla doesn't say whether a running server is changed too, so manage keys on the server itself after that. It is a public key and is shown in plans; never put a private key here.

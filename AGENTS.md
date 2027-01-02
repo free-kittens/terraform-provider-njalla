@@ -112,6 +112,11 @@ details; this file is what a newcomer would get wrong without them.
   a Go version that still gets security fixes, and `vulncheck` scans main
   and the latest release every day, because Dependabot didn't report the
   44 reachable standard library vulnerabilities in v0.4.1.
+- 2027-01-02: one name for one thing before 1.0.0, also where Njalla's API
+  says something else: `name` (not `comment`), `ipv4_address` and
+  `ipv6_address`, `dnssec`, and `allowed_...` for every token limit. A
+  renamed attribute comes with a state upgrade, so nobody's resources are
+  recreated.
 
 ## Lessons
 

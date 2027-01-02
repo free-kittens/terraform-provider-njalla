@@ -37,14 +37,13 @@ type domainModel struct {
 	Autorenew      types.Bool   `tfsdk:"autorenew"`
 	Locked         types.Bool   `tfsdk:"locked"`
 	MailForwarding types.Bool   `tfsdk:"mail_forwarding"`
-	DNSSECEnabled  types.Bool   `tfsdk:"dnssec_enabled"`
+	DNSSEC         types.Bool   `tfsdk:"dnssec"`
 	DNSSECType     types.String `tfsdk:"dnssec_type"`
 	MaxNameservers types.Int64  `tfsdk:"max_nameservers"`
 	MaxStaticPages types.Int64  `tfsdk:"max_static_pages"`
 }
 
 type domainsModel struct {
-	ID      types.String         `tfsdk:"id"`
 	Domains []domainSummaryModel `tfsdk:"domains"`
 }
 
@@ -81,7 +80,7 @@ func (d *domainDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 			"autorenew":       schema.BoolAttribute{Computed: true, Description: autorenewDescription},
 			"locked":          schema.BoolAttribute{Computed: true, Description: "Whether the domain is locked against transfers."},
 			"mail_forwarding": schema.BoolAttribute{Computed: true, Description: "Whether Njalla's email forwarding is turned on."},
-			"dnssec_enabled":  schema.BoolAttribute{Computed: true, Description: "Whether DNSSEC is turned on."},
+			"dnssec":          schema.BoolAttribute{Computed: true, Description: "Whether DNSSEC is turned on."},
 			"dnssec_type":     schema.StringAttribute{Computed: true, Description: "The kind of DNSSEC data the registry takes, for example `dsData`."},
 			"max_nameservers": schema.Int64Attribute{Computed: true, Description: "How many custom name servers the domain can have."},
 			"max_static_pages": schema.Int64Attribute{Computed: true,
@@ -113,7 +112,7 @@ func (d *domainDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 		Autorenew:      types.BoolPointerValue(dom.Autorenew),
 		Locked:         types.BoolPointerValue(dom.Locked),
 		MailForwarding: types.BoolPointerValue(dom.MailForwarding),
-		DNSSECEnabled:  types.BoolPointerValue(dom.DNSSECEnabled),
+		DNSSEC:         types.BoolPointerValue(dom.DNSSECEnabled),
 		DNSSECType:     optString(dom.DNSSECType),
 		MaxNameservers: types.Int64PointerValue(dom.MaxNameservers),
 		MaxStaticPages: types.Int64PointerValue(dom.MaxStaticPages),
@@ -129,7 +128,6 @@ func (d *domainsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 	resp.Schema = schema.Schema{
 		Description: "The domains in your Njalla account that the API token can see. A token limited to some domains only sees those.",
 		Attributes: map[string]schema.Attribute{
-			"id": schema.StringAttribute{Computed: true, Description: "Always `domains`."},
 			"domains": schema.ListNestedAttribute{
 				Computed:    true,
 				Description: "The domains, in the order Njalla returns them. Use `njalla_domain` for a domain's settings.",
@@ -156,7 +154,7 @@ func (d *domainsDataSource) Read(ctx context.Context, _ datasource.ReadRequest, 
 		resp.Diagnostics.AddError("Listing Njalla domains failed", err.Error())
 		return
 	}
-	state := domainsModel{ID: types.StringValue("domains"), Domains: make([]domainSummaryModel, 0, len(list))}
+	state := domainsModel{Domains: make([]domainSummaryModel, 0, len(list))}
 	for _, dom := range list {
 		state.Domains = append(state.Domains, domainSummaryModel{
 			Name:      types.StringValue(dom.Name),

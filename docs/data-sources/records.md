@@ -87,7 +87,7 @@ sensitive `update_key` and `update_url`.
 
 ### Required
 
-- `domain` (String) The domain to list records for, for example `example.com`.
+- `domain` (String) The domain to list records for, for example `example.com`. Case and a trailing dot are ignored.
 
 ### Optional
 
@@ -107,15 +107,15 @@ Read-Only:
 - `content` (String) The value, in canonical form.
 - `id` (String) Njalla's id for the record.
 - `import_id` (String) The id to import the record into `njalla_record` with: `<domain>/<id>`.
-- `name` (String)
-- `port` (Number)
-- `priority` (Number)
+- `name` (String) The name relative to the domain, `@` for the domain itself.
+- `port` (Number) SRV records: the port.
+- `priority` (Number) MX, SRV, HTTPS and SVCB records: the priority.
 - `raw_content` (String) The value exactly as Njalla stores it.
-- `ssh_algorithm` (Number)
-- `ssh_type` (Number)
-- `target` (String)
-- `ttl` (Number)
-- `type` (String)
+- `ssh_algorithm` (Number) SSHFP records: the key's algorithm number.
+- `ssh_type` (Number) SSHFP records: the fingerprint type.
+- `target` (String) HTTPS and SVCB records: the target.
+- `ttl` (Number) Time to live in seconds.
+- `type` (String) The record type, for example `MX`.
 - `update_key` (String, Sensitive) Dynamic records only: the secret key for updating the record. Their `content` is null, so the key only appears here.
 - `update_url` (String, Sensitive) Dynamic records only: the URL that sets the record to the caller's address. It contains the key.
-- `weight` (Number)
+- `weight` (Number) SRV records: the weight.

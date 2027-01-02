@@ -34,5 +34,4 @@ check "image_offered" {
 
 ### Read-Only
 
-- `id` (String) Always `server_images`.
 - `images` (List of String) The image names, in the order Njalla returns them.

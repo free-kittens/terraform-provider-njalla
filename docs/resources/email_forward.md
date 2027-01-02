@@ -64,7 +64,7 @@ Or on the command line: `tofu import njalla_email_forward.info example.com/info`
 
 ### Required
 
-- `domain` (String) The domain, for example `example.com`.
+- `domain` (String) The domain, for example `example.com`. Case and a trailing dot are ignored.
 - `from` (String) The address to forward, without the domain: `info` for `info@example.com`, or `*` for every address that has no forward of its own. Lower case.
 - `to` (String) The full address to forward to, for example `me@example.net`. Changing it edits the forward in place.
 

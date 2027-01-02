@@ -29,7 +29,6 @@ data "njalla_records" "all" {
 ### Read-Only
 
 - `domains` (Attributes List) The domains, in the order Njalla returns them. Use `njalla_domain` for a domain's settings. (see [below for nested schema](#nestedatt--domains))
-- `id` (String) Always `domains`.
 
 <a id="nestedatt--domains"></a>
 ### Nested Schema for `domains`

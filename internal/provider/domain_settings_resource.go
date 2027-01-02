@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -37,7 +37,7 @@ type domainSettingsModel struct {
 	MailForwarding types.Bool   `tfsdk:"mail_forwarding"`
 	DNSSEC         types.Bool   `tfsdk:"dnssec"`
 	Locked         types.Bool   `tfsdk:"locked"`
-	Nameservers    types.List   `tfsdk:"nameservers"`
+	Nameservers    types.Set    `tfsdk:"nameservers"`
 }
 
 func (r *domainSettingsResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -58,9 +58,9 @@ func (r *domainSettingsResource) Schema(_ context.Context, _ resource.SchemaRequ
 			},
 			"domain": schema.StringAttribute{
 				Required:      true,
-				Description:   "The domain, for example `example.com`. It must already be in your account.",
+				Description:   "The domain, for example `example.com`. Case and a trailing dot are ignored. It must already be in your account.",
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{sameHostname{}, stringplanmodifier.RequiresReplace()},
 			},
 			"mail_forwarding": schema.BoolAttribute{
 				Optional: true, Computed: true, PlanModifiers: keep,
@@ -75,17 +75,16 @@ func (r *domainSettingsResource) Schema(_ context.Context, _ resource.SchemaRequ
 				Optional: true, Computed: true, PlanModifiers: keep,
 				Description: "Whether the domain is locked against transfers. Not every TLD supports a lock.",
 			},
-			"nameservers": schema.ListAttribute{
+			"nameservers": schema.SetAttribute{
 				Optional:    true,
 				ElementType: types.StringType,
-				Description: "Custom name servers, or an empty list for Njalla's own. Case and a trailing dot are ignored. Njalla's API doesn't return the " +
+				Description: "Custom name servers, or an empty set (`[]`) for Njalla's own. Their order, case and a trailing dot are ignored. Njalla's API doesn't return the " +
 					"name servers, so changes made outside OpenTofu are not detected: the state keeps what was last set. " +
 					"Leave it out to not manage them at all.",
-				Validators: []validator.List{
-					listvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1)),
-					listvalidator.UniqueValues(),
+				Validators: []validator.Set{
+					setvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1)),
 				},
-				PlanModifiers: []planmodifier.List{sameHostnames{}},
+				PlanModifiers: []planmodifier.Set{sameHostnames{}},
 			},
 		},
 	}
@@ -190,7 +189,7 @@ func (r *domainSettingsResource) Delete(ctx context.Context, req resource.Delete
 }
 
 func (r *domainSettingsResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("domain"), req.ID)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("domain"), normalizeHostname(req.ID))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), normalizeHostname(req.ID))...)
 }
 
@@ -229,16 +228,11 @@ func changes(ctx context.Context, plan domainSettingsModel, state *domainSetting
 	if diags.HasError() {
 		return ch, diags
 	}
-	for i := range ns {
-		ns[i] = normalizeHostname(ns[i])
-	}
+	ns = normalizeHostnames(ns)
 	if state != nil && !state.Nameservers.IsNull() {
 		var prior []string
 		diags.Append(state.Nameservers.ElementsAs(ctx, &prior, false)...)
-		for i := range prior {
-			prior[i] = normalizeHostname(prior[i])
-		}
-		if slices.Equal(ns, prior) {
+		if slices.Equal(ns, normalizeHostnames(prior)) {
 			return ch, diags
 		}
 	}
@@ -254,7 +248,7 @@ func settingsFromAPI(m domainSettingsModel, d njalla.Domain) domainSettingsModel
 	m.DNSSEC = boolFromAPI(m.DNSSEC, d.DNSSECEnabled)
 	m.Locked = boolFromAPI(m.Locked, d.Locked)
 	if m.Nameservers.IsUnknown() {
-		m.Nameservers = types.ListNull(types.StringType)
+		m.Nameservers = types.SetNull(types.StringType)
 	}
 	return m
 }
@@ -279,20 +273,17 @@ func (sameHostnames) Description(context.Context) string {
 
 func (m sameHostnames) MarkdownDescription(ctx context.Context) string { return m.Description(ctx) }
 
-func (sameHostnames) PlanModifyList(ctx context.Context, req planmodifier.ListRequest, resp *planmodifier.ListResponse) {
+func (sameHostnames) PlanModifySet(ctx context.Context, req planmodifier.SetRequest, resp *planmodifier.SetResponse) {
 	if req.StateValue.IsNull() || req.PlanValue.IsNull() || req.PlanValue.IsUnknown() {
 		return
 	}
 	var planned, prior []string
 	resp.Diagnostics.Append(req.PlanValue.ElementsAs(ctx, &planned, false)...)
 	resp.Diagnostics.Append(req.StateValue.ElementsAs(ctx, &prior, false)...)
-	if resp.Diagnostics.HasError() || len(planned) != len(prior) {
+	if resp.Diagnostics.HasError() {
 		return
 	}
-	for i := range planned {
-		if normalizeHostname(planned[i]) != normalizeHostname(prior[i]) {
-			return
-		}
+	if slices.Equal(normalizeHostnames(planned), normalizeHostnames(prior)) {
+		resp.PlanValue = req.StateValue
 	}
-	resp.PlanValue = req.StateValue
 }

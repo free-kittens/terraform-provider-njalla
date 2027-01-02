@@ -20,8 +20,8 @@ limited to a domain that isn't in your account can use every domain.
 
 The provider guards against that:
 
-- `allowed_methods` only takes Njalla's documented methods, and `from` only
-  takes IP addresses and networks, both checked at plan time.
+- `allowed_methods` only takes Njalla's documented methods, and `allowed_ips`
+  only takes IP addresses and networks, both checked at plan time.
 - Empty sets are refused. Leave an attribute out for no limit.
 - After creating or changing a token, the provider compares what Njalla
   stored with what you planned. If anything is missing, it removes a new
@@ -48,7 +48,7 @@ plans or logs.
 {{ tffile "examples/resources/njalla_api_token/import.tf" }}
 
 Or on the command line: `tofu import njalla_api_token.acme "acme for example.com"`.
-The comment must be unique: give the token a unique comment in the panel
-first if it isn't.
+The name must be unique: give the token a unique name in the panel first if
+it isn't.
 
 {{ .SchemaMarkdown | trimspace }}

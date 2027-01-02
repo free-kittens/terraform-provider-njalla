@@ -1,8 +1,12 @@
 package provider
 
 import (
+	"context"
 	"net/netip"
+	"slices"
 	"strings"
+
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 )
 
 // Njalla stores record values as typed: with or without a trailing dot, with
@@ -33,6 +37,37 @@ func normalizeContent(recordType, v string) string {
 // normalizeHostname lowercases a host name and drops the trailing dot.
 func normalizeHostname(v string) string {
 	return strings.ToLower(strings.TrimSuffix(strings.TrimSpace(v), "."))
+}
+
+// normalizeHostnames returns the canonical form of a set of host names:
+// normalised, sorted and without duplicates. It leaves v as it is.
+func normalizeHostnames(v []string) []string {
+	out := make([]string, len(v))
+	for i := range v {
+		out[i] = normalizeHostname(v[i])
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// sameHostname keeps the state's host name when the configured one only
+// differs in case or a trailing dot. On a domain it goes before
+// RequiresReplace, so another spelling doesn't replace the resource.
+type sameHostname struct{}
+
+func (sameHostname) Description(context.Context) string {
+	return "Case and a trailing dot are ignored."
+}
+
+func (m sameHostname) MarkdownDescription(ctx context.Context) string { return m.Description(ctx) }
+
+func (sameHostname) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if req.StateValue.IsNull() || req.PlanValue.IsNull() || req.PlanValue.IsUnknown() {
+		return
+	}
+	if normalizeHostname(req.PlanValue.ValueString()) == normalizeHostname(req.StateValue.ValueString()) {
+		resp.PlanValue = req.StateValue
+	}
 }
 
 // normalizeName treats "", "@" and the apex the same, and ignores case and

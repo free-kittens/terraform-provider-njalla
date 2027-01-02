@@ -90,9 +90,9 @@ func (r *recordResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"domain": schema.StringAttribute{
-				Description:   "The domain the record belongs to, for example `example.com`. Changing it replaces the record.",
+				Description:   "The domain the record belongs to, for example `example.com`. Case and a trailing dot are ignored. Changing it replaces the record.",
 				Required:      true,
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{sameHostname{}, stringplanmodifier.RequiresReplace()},
 			},
 			"type": schema.StringAttribute{
 				Description: "Record type: " + strings.Join(supportedTypes, ", ") + ". " +
@@ -125,7 +125,7 @@ func (r *recordResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Optional: true,
 			},
 			"ttl": schema.Int64Attribute{
-				Description:   "Time to live in seconds. Any value is accepted. When it is not set, Njalla uses 10800 (3 hours).",
+				Description:   "Time to live in seconds. Any value is accepted. When it is not set, a new record gets Njalla's default, 10800 (3 hours). Removing it later keeps the TTL the record has.",
 				Optional:      true,
 				Computed:      true,
 				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
@@ -231,7 +231,7 @@ func (r *recordResource) ValidateConfig(ctx context.Context, req resource.Valida
 func (m recordModel) toAPI() njalla.Record {
 	return njalla.Record{
 		ID:           m.ID.ValueString(),
-		Domain:       m.Domain.ValueString(),
+		Domain:       normalizeHostname(m.Domain.ValueString()),
 		Type:         m.Type.ValueString(),
 		Name:         m.Name.ValueString(),
 		Content:      m.Content.ValueString(),
@@ -290,7 +290,7 @@ func (r *recordResource) Read(ctx context.Context, req resource.ReadRequest, res
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	rec, err := r.client.GetRecord(ctx, state.Domain.ValueString(), state.ID.ValueString())
+	rec, err := r.client.GetRecord(ctx, normalizeHostname(state.Domain.ValueString()), state.ID.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Reading Njalla record failed", err.Error())
 		return
@@ -350,7 +350,7 @@ func dynamicValues(rec njalla.Record) (key, url types.String) {
 func (r *recordResource) setDynamic(ctx context.Context, m *recordModel, rec njalla.Record) diag.Diagnostics {
 	var diags diag.Diagnostics
 	if rec.Type == "Dynamic" && (rec.Content == "" || rec.UpdateURL == "") {
-		got, err := r.client.GetRecord(ctx, m.Domain.ValueString(), m.ID.ValueString())
+		got, err := r.client.GetRecord(ctx, normalizeHostname(m.Domain.ValueString()), m.ID.ValueString())
 		if err != nil || got == nil {
 			diags.AddError("Reading Njalla record failed", fmt.Sprintf("Njalla didn't return the update key and URL of record %s, and reading it back failed: %v", m.ID.ValueString(), err))
 			return diags
@@ -439,7 +439,7 @@ func (r *recordResource) Delete(ctx context.Context, req resource.DeleteRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	domain, id := state.Domain.ValueString(), state.ID.ValueString()
+	domain, id := normalizeHostname(state.Domain.ValueString()), state.ID.ValueString()
 	err := r.client.RemoveRecord(ctx, domain, id)
 	if err == nil {
 		return
@@ -470,7 +470,7 @@ func (r *recordResource) ImportState(ctx context.Context, req resource.ImportSta
 		resp.Diagnostics.AddError("Invalid import id", importHelp(req.ID))
 		return
 	}
-	domain := parts[0]
+	domain := normalizeHostname(parts[0])
 	id := parts[1]
 	if len(parts) >= 3 {
 		var diags diag.Diagnostics

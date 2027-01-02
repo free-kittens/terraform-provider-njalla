@@ -192,13 +192,18 @@ resource "njalla_domain_settings" "test" {
 				Config: cfg(fmt.Sprintf("[%q, %q, %q]", njallaNameservers[0], njallaNameservers[1], njallaNameservers[2])),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("njalla_domain_settings.test", "nameservers.#", "3"),
-					resource.TestCheckResourceAttr("njalla_domain_settings.test", "nameservers.0", njallaNameservers[0]),
+					resource.TestCheckTypeSetElemAttr("njalla_domain_settings.test", "nameservers.*", njallaNameservers[0]),
 					sentNS(njallaNameservers...),
 				),
 			},
 			{
 				// Case and a trailing dot don't count as a change.
 				Config:   cfg(fmt.Sprintf("[%q, %q, %q]", strings.ToUpper(njallaNameservers[0])+".", njallaNameservers[1]+".", njallaNameservers[2])),
+				PlanOnly: true,
+			},
+			{
+				// Nor does their order, which would send a slow change to the registry.
+				Config:   cfg(fmt.Sprintf("[%q, %q, %q]", njallaNameservers[2], njallaNameservers[0], njallaNameservers[1])),
 				PlanOnly: true,
 			},
 			{

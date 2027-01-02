@@ -55,7 +55,7 @@ func TestWithoutThirdParties_CLI(t *testing.T) {
 	dir := t.TempDir()
 	mirror, work := filepath.Join(dir, "providers"), filepath.Join(dir, "work")
 	bin := filepath.Join(mirror, "registry.opentofu.org", "free-kittens", "njalla", version,
-		runtime.GOOS+"_"+runtime.GOARCH, "terraform-provider-njalla_v"+version)
+		runtime.GOOS+"_"+runtime.GOARCH, exe("terraform-provider-njalla_v"+version))
 	build := exec.Command("go", "build", "-trimpath", "-ldflags", "-s -w -X main.version="+version, "-o", bin, ".")
 	build.Dir = filepath.Join("..", "..")
 	if out, err := build.CombinedOutput(); err != nil {

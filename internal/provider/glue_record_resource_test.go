@@ -16,7 +16,7 @@ import (
 )
 
 // glueAt checks the glue record at Njalla, not just the state. An empty
-// address4 and address6 means it must be gone.
+// v4 and v6 means it must be gone.
 func (e *testEnv) glueAt(name, v4, v6 string) resource.TestCheckFunc {
 	return func(*terraform.State) error {
 		g, err := e.client.GetGlue(context.Background(), e.Domain, name)
@@ -62,8 +62,8 @@ func TestGlueRecord_Lifecycle(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: glueConfig(env.Domain, name, `
-  address4 = "192.0.2.53"
-  address6 = "2001:db8::53"`),
+  ipv4_address = "192.0.2.53"
+  ipv6_address = "2001:db8::53"`),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("njalla_glue_record.test", "id", env.Domain+"/"+name),
 					env.glueAt(name, "192.0.2.53", "2001:db8::53"),
@@ -72,14 +72,14 @@ func TestGlueRecord_Lifecycle(t *testing.T) {
 			{
 				// The same address written differently is no change.
 				Config: glueConfig(env.Domain, name, `
-  address4 = "192.0.2.53"
-  address6 = "2001:DB8:0::53"`),
+  ipv4_address = "192.0.2.53"
+  ipv6_address = "2001:DB8:0::53"`),
 				PlanOnly: true,
 			},
 			{
-				// Removing address6 edits the record in place and removes it at Njalla.
+				// Removing ipv6_address edits the record in place and removes it at Njalla.
 				Config: glueConfig(env.Domain, name, `
-  address4 = "192.0.2.54"`),
+  ipv4_address = "192.0.2.54"`),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction("njalla_glue_record.test", plancheck.ResourceActionUpdate),
@@ -110,12 +110,12 @@ func TestGlueRecord_RefusesToOverwrite(t *testing.T) {
 	env.run(t, resource.TestCase{
 		Steps: []resource.TestStep{
 			{
-				Config:      glueConfig(env.Domain, name, `address4 = "192.0.2.61"`),
+				Config:      glueConfig(env.Domain, name, `ipv4_address = "192.0.2.61"`),
 				ExpectError: regexp.MustCompile(`(?s)already has a glue record.*import`),
 			},
 			{
 				// The existing record is untouched.
-				Config:             glueConfig(env.Domain, name, `address4 = "192.0.2.61"`),
+				Config:             glueConfig(env.Domain, name, `ipv4_address = "192.0.2.61"`),
 				PlanOnly:           true,
 				ExpectNonEmptyPlan: true,
 				Check:              env.glueAt(name, "192.0.2.60", ""),
@@ -131,7 +131,7 @@ func TestGlueRecord_RefusesToOverwrite(t *testing.T) {
 func TestGlueRecord_DeletedOutside(t *testing.T) {
 	env := newTestEnv(t)
 	name := acctest.RandomWithPrefix("tfacc")
-	cfg := glueConfig(env.Domain, name, `address4 = "192.0.2.70"`)
+	cfg := glueConfig(env.Domain, name, `ipv4_address = "192.0.2.70"`)
 	env.run(t, resource.TestCase{
 		CheckDestroy: env.glueAt(name, "", ""),
 		Steps: []resource.TestStep{
@@ -159,12 +159,12 @@ func TestGlueRecord_DeletedOutside(t *testing.T) {
 func TestGlueRecord_Validation(t *testing.T) {
 	env := newTestEnv(t)
 	for name, c := range map[string]struct{ name, body, err string }{
-		"upper case":      {"NS1", `address4 = "192.0.2.1"`, `Invalid name`},
-		"trailing dot":    {"ns1.", `address4 = "192.0.2.1"`, `Invalid name`},
-		"with the domain": {"ns1." + env.Domain, `address4 = "192.0.2.1"`, `Name includes the domain`},
-		"no address":      {"ns1", ``, `No address`},
-		"v6 in address4":  {"ns1", `address4 = "2001:db8::1"`, `must be an IPv4 address`},
-		"v4 in address6":  {"ns1", `address6 = "192.0.2.1"`, `must be an IPv6 address`},
+		"upper case":         {"NS1", `ipv4_address = "192.0.2.1"`, `Invalid name`},
+		"trailing dot":       {"ns1.", `ipv4_address = "192.0.2.1"`, `Invalid name`},
+		"with the domain":    {"ns1." + env.Domain, `ipv4_address = "192.0.2.1"`, `Name includes the domain`},
+		"no address":         {"ns1", ``, `No address`},
+		"v6 in ipv4_address": {"ns1", `ipv4_address = "2001:db8::1"`, `must be an IPv4 address`},
+		"v4 in ipv6_address": {"ns1", `ipv6_address = "192.0.2.1"`, `must be an IPv6 address`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			env.run(t, resource.TestCase{

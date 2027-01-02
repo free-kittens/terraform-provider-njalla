@@ -13,16 +13,16 @@ A glue record: the addresses the registry publishes for a name server inside the
 ```terraform
 # example.com runs its own name servers, ns1.example.com and ns2.example.com.
 resource "njalla_glue_record" "ns1" {
-  domain   = "example.com"
-  name     = "ns1"
-  address4 = "192.0.2.53"
-  address6 = "2001:db8::53"
+  domain       = "example.com"
+  name         = "ns1"
+  ipv4_address = "192.0.2.53"
+  ipv6_address = "2001:db8::53"
 }
 
 resource "njalla_glue_record" "ns2" {
-  domain   = "example.com"
-  name     = "ns2"
-  address4 = "198.51.100.53"
+  domain       = "example.com"
+  name         = "ns2"
+  ipv4_address = "198.51.100.53"
 }
 
 resource "njalla_domain_settings" "example" {
@@ -59,13 +59,13 @@ Or on the command line: `tofu import njalla_glue_record.ns1 example.com/ns1`.
 
 ### Required
 
-- `domain` (String) The domain, for example `example.com`.
+- `domain` (String) The domain, for example `example.com`. Case and a trailing dot are ignored.
 - `name` (String) The name server's name inside the domain, without the domain: `ns1` for `ns1.example.com`. Lower case, without a trailing dot.
 
 ### Optional
 
-- `address4` (String) The name server's IPv4 address. Set this, `address6`, or both.
-- `address6` (String) The name server's IPv6 address. Set this, `address4`, or both.
+- `ipv4_address` (String) The name server's IPv4 address. Set this, `ipv6_address`, or both.
+- `ipv6_address` (String) The name server's IPv6 address. Set this, `ipv4_address`, or both.
 
 ### Read-Only
 

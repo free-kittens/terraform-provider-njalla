@@ -35,7 +35,7 @@ data "njalla_domain" "upper" {
 				}),
 				resource.TestCheckResourceAttrSet("data.njalla_domain.test", "autorenew"),
 				resource.TestCheckResourceAttrSet("data.njalla_domain.test", "mail_forwarding"),
-				resource.TestCheckResourceAttrSet("data.njalla_domain.test", "dnssec_enabled"),
+				resource.TestCheckResourceAttrSet("data.njalla_domain.test", "dnssec"),
 				resource.TestCheckResourceAttrSet("data.njalla_domain.test", "dnssec_type"),
 				resource.TestMatchResourceAttr("data.njalla_domain.test", "max_nameservers", regexp.MustCompile(`^[1-9][0-9]*$`)),
 				resource.TestCheckResourceAttrPair("data.njalla_domain.upper", "id", "data.njalla_domain.test", "id"),
@@ -67,7 +67,6 @@ func TestDomainsDataSource(t *testing.T) {
 data "njalla_domains" "all" {}
 `,
 			Check: resource.ComposeAggregateTestCheckFunc(
-				resource.TestCheckResourceAttr("data.njalla_domains.all", "id", "domains"),
 				resource.TestCheckTypeSetElemNestedAttrs("data.njalla_domains.all", "domains.*", map[string]string{
 					"name":   env.Domain,
 					"status": "active",

@@ -61,7 +61,7 @@ func (d *recordsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 				Computed:    true,
 			},
 			"domain": schema.StringAttribute{
-				Description: "The domain to list records for, for example `example.com`.",
+				Description: "The domain to list records for, for example `example.com`. Case and a trailing dot are ignored.",
 				Required:    true,
 			},
 			"type": schema.StringAttribute{
@@ -84,17 +84,17 @@ func (d *recordsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 					Attributes: map[string]schema.Attribute{
 						"id":            schema.StringAttribute{Computed: true, Description: "Njalla's id for the record."},
 						"import_id":     schema.StringAttribute{Computed: true, Description: "The id to import the record into `njalla_record` with: `<domain>/<id>`."},
-						"type":          schema.StringAttribute{Computed: true},
-						"name":          schema.StringAttribute{Computed: true},
+						"type":          schema.StringAttribute{Computed: true, Description: "The record type, for example `MX`."},
+						"name":          schema.StringAttribute{Computed: true, Description: "The name relative to the domain, `@` for the domain itself."},
 						"content":       schema.StringAttribute{Computed: true, Description: "The value, in canonical form."},
 						"raw_content":   schema.StringAttribute{Computed: true, Description: "The value exactly as Njalla stores it."},
-						"ttl":           schema.Int64Attribute{Computed: true},
-						"priority":      schema.Int64Attribute{Computed: true},
-						"weight":        schema.Int64Attribute{Computed: true},
-						"port":          schema.Int64Attribute{Computed: true},
-						"target":        schema.StringAttribute{Computed: true},
-						"ssh_algorithm": schema.Int64Attribute{Computed: true},
-						"ssh_type":      schema.Int64Attribute{Computed: true},
+						"ttl":           schema.Int64Attribute{Computed: true, Description: "Time to live in seconds."},
+						"priority":      schema.Int64Attribute{Computed: true, Description: "MX, SRV, HTTPS and SVCB records: the priority."},
+						"weight":        schema.Int64Attribute{Computed: true, Description: "SRV records: the weight."},
+						"port":          schema.Int64Attribute{Computed: true, Description: "SRV records: the port."},
+						"target":        schema.StringAttribute{Computed: true, Description: "HTTPS and SVCB records: the target."},
+						"ssh_algorithm": schema.Int64Attribute{Computed: true, Description: "SSHFP records: the key's algorithm number."},
+						"ssh_type":      schema.Int64Attribute{Computed: true, Description: "SSHFP records: the fingerprint type."},
 						"update_key": schema.StringAttribute{Computed: true, Sensitive: true,
 							Description: "Dynamic records only: the secret key for updating the record. Their `content` is null, so the key only appears here."},
 						"update_url": schema.StringAttribute{Computed: true, Sensitive: true,
@@ -124,7 +124,7 @@ func (d *recordsDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	domain := cfg.Domain.ValueString()
+	domain := normalizeHostname(cfg.Domain.ValueString())
 	records, err := d.client.ListRecords(ctx, domain)
 	if err != nil {
 		resp.Diagnostics.AddError("Listing Njalla records failed", err.Error())

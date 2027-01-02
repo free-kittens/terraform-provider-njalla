@@ -10,9 +10,11 @@ set -eu
 TOFU="${TOFU:-$(command -v tofu)}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
+# On Windows, Git Bash's /tmp/... means nothing to OpenTofu.
+if command -v cygpath > /dev/null; then work="$(cygpath -m "$work")"; fi
 trap 'rm -rf "$work"' EXIT
 
-go build -C "$root" -o "$work/bin/terraform-provider-njalla" .
+go build -C "$root" -o "$work/bin/terraform-provider-njalla$(go env GOEXE)" .
 
 cat > "$work/cli.rc" <<RC
 provider_installation {
