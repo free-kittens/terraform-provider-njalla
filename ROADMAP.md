@@ -17,10 +17,11 @@ The work for each release is tracked as a
 | **v0.3.0** | Server catalog | `njalla_server_types` and `njalla_server_images` data sources |
 | **v0.4.0** | VPN and API tokens | `njalla_vpn`, `njalla_api_token` (for example a token limited to ACME challenges), `njalla_tlds` |
 | **v0.5.0** | Servers | `njalla_server` |
-| **v1.0.0** | Stable | Review of names and schema, full docs. After this, breaking changes mean v2. |
+| **v0.6.0** | Names and schema | The last renames and defaults before v1.0.0, and a guide to using the provider without third parties |
+| **v1.0.0** | Stable | Complete guides and examples. After this, breaking changes mean v2. |
 
 Before v1.0.0, a breaking change bumps the minor version and is listed in the
-[changelog](CHANGELOG.md). Pin a version (`version = "~> 0.5.0"`) until then.
+[changelog](CHANGELOG.md). Pin a version (`version = "~> 0.6.0"`) until then.
 
 ## API coverage
 

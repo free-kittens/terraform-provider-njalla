@@ -35,16 +35,16 @@ The release files can come from anywhere, a copy someone gave you as well as
 GitHub, because what you check is the signature, not where they came from.
 You need, for your platform (here `linux_amd64`):
 
-- `terraform-provider-njalla_0.5.0_linux_amd64.zip`
-- `terraform-provider-njalla_0.5.0_SHA256SUMS`
-- `terraform-provider-njalla_0.5.0_SHA256SUMS.sig`
+- `terraform-provider-njalla_0.6.0_linux_amd64.zip`
+- `terraform-provider-njalla_0.6.0_SHA256SUMS`
+- `terraform-provider-njalla_0.6.0_SHA256SUMS.sig`
 
 The signing key is published by both registries. Fetch it from both, once,
 and check they're the same key:
 
 ```shell
 for r in registry.opentofu.org registry.terraform.io; do
-  curl -s "https://$r/v1/providers/free-kittens/njalla/0.5.0/download/linux/amd64" \
+  curl -s "https://$r/v1/providers/free-kittens/njalla/0.6.0/download/linux/amd64" \
     | jq -r '.signing_keys.gpg_public_keys[0].ascii_armor' > "key-$r.asc"
   gpg --show-keys --with-fingerprint "key-$r.asc" | grep -A1 '^pub'
 done
@@ -56,8 +56,8 @@ the signature and the zip:
 
 ```shell
 gpg --import key-registry.opentofu.org.asc
-gpg --verify terraform-provider-njalla_0.5.0_SHA256SUMS.sig terraform-provider-njalla_0.5.0_SHA256SUMS
-sha256sum --ignore-missing -c terraform-provider-njalla_0.5.0_SHA256SUMS
+gpg --verify terraform-provider-njalla_0.6.0_SHA256SUMS.sig terraform-provider-njalla_0.6.0_SHA256SUMS
+sha256sum --ignore-missing -c terraform-provider-njalla_0.6.0_SHA256SUMS
 ```
 
 `gpg` should say `Good signature from "terraform-provider-njalla releases"`,
@@ -66,7 +66,7 @@ and `sha256sum` should say `OK` for the zip. On macOS, use
 
 ```shell
 mkdir -p /srv/opentofu/providers/registry.opentofu.org/free-kittens/njalla
-cp terraform-provider-njalla_0.5.0_linux_amd64.zip \
+cp terraform-provider-njalla_0.6.0_linux_amd64.zip \
   /srv/opentofu/providers/registry.opentofu.org/free-kittens/njalla/
 ```
 
@@ -89,7 +89,7 @@ fetching anything, and `GOTOOLCHAIN=local` uses the Go you installed (1.26 or
 newer) instead of downloading the one `go.mod` names.
 
 ```shell
-v=0.5.0 platform=linux_amd64
+v=0.6.0 platform=linux_amd64
 dir=/srv/opentofu/providers/registry.opentofu.org/free-kittens/njalla/$v/$platform
 GOFLAGS=-mod=vendor GOPROXY=off GOTOOLCHAIN=local \
   go build -trimpath -ldflags "-s -w -X main.version=$v" \
